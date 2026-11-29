@@ -63,18 +63,27 @@ export function Panel({ title, desc, right, className, children }: { title?: Rea
   );
 }
 
+/** 승률 축: 비율 → 왼쪽 위치(%). 범위 밖은 양 끝에 붙인다. WinScale·통계 분포가 같이 쓴다. */
+export const winAxis = (min: number, max: number) => (v: number) => `${((Math.min(max, Math.max(min, v)) - min) / (max - min)) * 100}%`;
+/** 50% 실선 눈금. */
+export const HalfLine = ({ at }: { at: (v: number) => string }) => <span className="absolute inset-y-0 w-px bg-foreground/60" style={{ left: at(0.5) }} />;
+/** 기준선(아무 날이나 샀을 때) 점선 눈금. */
+export const BaseLine = ({ at, base, className = 'inset-y-0' }: { at: (v: number) => string; base: number; className?: string }) => (
+  <span className={cn('absolute w-0 border-l border-dashed border-muted-foreground', className)} style={{ left: at(base) }} />
+);
+
 /**
  * 승률 눈금: 기준선(아무 날이나 샀을 때)에서 이 승률까지를 막대로, 50%는 실선 눈금으로.
  * 막대가 오른쪽(빨강)이면 기준선보다 나음, 왼쪽(파랑)이면 못함. 점이 50% 선을 넘어야 "이긴 날이 더 많음".
  */
 export function WinScale({ win, base, min = 0.2, max = 0.6, className }: { win: number | null | undefined; base?: number; min?: number; max?: number; className?: string }) {
-  const at = (v: number) => `${(Math.min(max, Math.max(min, v)) - min) / (max - min) * 100}%`;
+  const at = winAxis(min, max);
   const half = 0.5 >= min && 0.5 <= max;
   return (
     <span aria-hidden className={cn('relative inline-block h-3.5 w-28 align-middle', className)}>
       <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border" />
-      {half && <span className="absolute inset-y-0 w-px bg-foreground/55" style={{ left: at(0.5) }} />}
-      {base != null && <span className="absolute inset-y-0.5 w-0 border-l border-dashed border-muted-foreground" style={{ left: at(base) }} />}
+      {half && <HalfLine at={at} />}
+      {base != null && <BaseLine at={at} base={base} className="inset-y-0.5" />}
       {win != null && base != null && (
         <span
           className={cn('absolute top-1/2 h-1.5 -translate-y-1/2', win >= base ? 'bg-up/45' : 'bg-down/45')}

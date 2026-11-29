@@ -48,6 +48,9 @@ for (const { market } of markets) {
   if (n > 0) console.log(`[${i}/${markets.length}] ${market} +${n}`);
 }
 
+// 화면 캐시 무효화 지점: 전 종목 수집이 끝난 뒤 한 번만 갱신 (수집 도중엔 이전 데이터를 계속 보여준다)
+db.prepare("INSERT INTO paper_meta (key, value) VALUES ('data_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(new Date().toISOString());
+
 const { c, m } = db.prepare('SELECT COUNT(*) AS c, COUNT(DISTINCT market) AS m FROM candles').get() as { c: number; m: number };
 console.log(`완료: 신규 ${added}봉 · 전체 ${m}종목 ${c}봉 (기준일 < ${today} UTC)`);
 db.close();

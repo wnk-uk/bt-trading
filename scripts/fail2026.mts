@@ -32,7 +32,7 @@ const btcIdx = new Map(btc.bars.map((b, i) => [b.date, i] as const));
 
 type Row = {
   rule: string; market: string; date: string; year: string;
-  ret10: number | null; fake: boolean | null; mfe: number | null; mae: number | null; ruleRet: number | null; ruleWin: boolean | null;
+  ret10: number | null; fake: boolean | null; mfe: number | null; mae: number | null; ruleRet: number | null;
   strength: number; gap: number | null; wick: number; volx: number; boxW: number; adv: number;
   btcAbove200: boolean | null; btc20: number | null; breadth: number | null; age: number; crowd: number; fromHigh: number;
 };
@@ -73,7 +73,7 @@ function feature(rule: string, s: Series, i: number, box: { top: number; low: nu
   const done = tr && !tr.open;
   return {
     rule, market: s.market, date: x.date, year: x.date.slice(0, 4),
-    ret10, fake, mfe, mae, ruleRet: done ? tr.ret : null, ruleWin: done ? tr.ret > 0 : null,
+    ret10, fake, mfe, mae, ruleRet: done ? tr.ret : null,
     strength: x.close / box.top - 1,
     gap: ent < b.length ? b[ent].open / x.close - 1 : null,
     wick: x.high > x.low ? (x.high - x.close) / (x.high - x.low) : 0,
@@ -94,16 +94,18 @@ const pc = (v: number | null | undefined, d = 1) => (v == null || Number.isNaN(v
 const mean = (a: number[]) => (a.length ? a.reduce((p, q) => p + q, 0) / a.length : NaN);
 const med = (a: number[]) => { if (!a.length) return NaN; const z = [...a].sort((p, q) => p - q); return z[Math.floor(z.length / 2)]; };
 const nn = <T,>(a: (T | null)[]) => a.filter((v): v is T => v != null);
+const winRate = (a: number[]) => (a.length ? a.filter((v) => v > 0).length / a.length : null);
+const win10 = (rs: Row[]) => winRate(nn(rs.map((r) => r.ret10)));
 function outcome(rs: Row[]) {
-  const r10 = nn(rs.map((r) => r.ret10)), fk = nn(rs.map((r) => r.fake)), rw = nn(rs.map((r) => r.ruleWin)), rr = nn(rs.map((r) => r.ruleRet));
+  const r10 = nn(rs.map((r) => r.ret10)), fk = nn(rs.map((r) => r.fake)), rr = nn(rs.map((r) => r.ruleRet));
   return {
     건수: rs.length,
-    '10일 승률': pc(r10.filter((v) => v > 0).length / r10.length),
+    '10일 승률': pc(winRate(r10)),
     '10일 평균': pc(mean(r10), 2),
     가짜돌파: pc(fk.filter(Boolean).length / fk.length),
     'MFE20 중앙': pc(med(nn(rs.map((r) => r.mfe)))),
     'MAE20 중앙': pc(med(nn(rs.map((r) => r.mae)))),
-    '규칙 승률': pc(rw.filter(Boolean).length / rw.length),
+    '규칙 승률': pc(winRate(rr)),
     '규칙 평균': pc(mean(rr), 2),
   };
 }
@@ -136,7 +138,6 @@ function bucket(f: Feat, r: Row): string | null {
   const k = cuts.findIndex((c) => v < c);
   return k === -1 ? `≥${fm(cuts.at(-1)!)}` : k === 0 ? `<${fm(cuts[0])}` : `${fm(cuts[k - 1])}~${fm(cuts[k])}`;
 }
-const win10 = (rs: Row[]) => { const a = nn(rs.map((r) => r.ret10)); return a.length ? a.filter((v) => v > 0).length / a.length : null; };
 
 for (const [rule, sig] of [['bo-tight 신호 (횡보≤10% 박스 돌파)', BO_TIGHT], ['bo-tpsl 신호 (매집 K5·R20 후 돌파)', BO_TPSL]] as const) {
   const all = rows(rule, sig);
@@ -181,8 +182,7 @@ for (const [rule, sig] of [['bo-tight 신호 (횡보≤10% 박스 돌파)', BO_T
   const months = [...new Set(y26.map((r) => r.date.slice(0, 7)))].sort();
   console.table(Object.fromEntries(months.map((m) => {
     const rs = y26.filter((r) => r.date.startsWith(m));
-    const b = rs.map((r) => r.breadth).filter((v): v is number => v != null);
-    return [m, { ...outcome(rs), 'BTC 20일': pc(mean(nn(rs.map((r) => r.btc20)))), 시장폭: pc(mean(b), 0) }];
+    return [m, { ...outcome(rs), 'BTC 20일': pc(mean(nn(rs.map((r) => r.btc20)))), 시장폭: pc(mean(nn(rs.map((r) => r.breadth))), 0) }];
   })));
 }
 console.log(`\n(${((Date.now() - t0) / 1000).toFixed(1)}초)`);

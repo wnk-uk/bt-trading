@@ -1,4 +1,4 @@
-import CandleChart, { type ChartLevel, type ChartLine, type ChartMark, type ChartSub } from "../components/CandleChart";
+import CandleChart, { SmaLegend, type ChartLevel, type ChartLine, type ChartMark, type ChartSub } from "../components/CandleChart";
 import type { ChartSignal, Ctx } from "../../lib/signals.mts";
 
 // 차트 신호를 차트 위에 그린다: 판정에 쓴 선·구간(박스 등)·보조지표·신호 캔들 강조. 실제 예시와 시나리오 그림이 같이 쓴다.
@@ -46,8 +46,7 @@ export default function SignalChart({ sg, x, i, from, to, bare = false, marks = 
 export function SignalLegend({ sg }: { sg: ChartSignal }) {
   return (
     <>
-      <span><span style={{ color: "#f59e0b" }}>━</span> 20일선</span>
-      <span><span style={{ color: "#6366f1" }}>━</span> 50일선</span>
+      <SmaLegend />
       {sg.overlay?.includes("sma200") && <span><span style={{ color: "#ec4899" }}>━</span> 200일선</span>}
       {sg.overlay?.includes("sma5") && <span><span style={{ color: "#06b6d4" }}>━</span> 5일선</span>}
       {sg.overlay?.includes("ichimoku") && <span><span style={{ color: "#22c55e" }}>┅</span>/<span style={{ color: "#ef4444" }}>┅</span> 구름 (선행스팬 A/B) · <span style={{ color: "#0ea5e9" }}>━</span> 전환선 · <span style={{ color: "#a16207" }}>━</span> 기준선</span>}

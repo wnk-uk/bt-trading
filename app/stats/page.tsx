@@ -5,13 +5,15 @@ import { getPaperState, PAPER_MIN_DAYS, PAPER_MIN_TRADES, type PaperVariant } fr
 import { PAPER_TECHNIQUE, SPLIT, STATUS_LABEL, TECHNIQUES } from "../../lib/techniques.mts";
 import { summarize } from "../../lib/strategy.mts";
 import { getSignalStudy, hStats, HORIZONS, SIGNAL_GROUPS, SIGNAL_SPLIT, SIGNALS, touchStats, TOUCH, TOUCH_DAYS } from "../../lib/signals.mts";
-import { STATUS_STYLE, WinScale } from "../components/ui";
+import { BaseLine, HalfLine, STATUS_STYLE, WinScale, winAxis } from "../components/ui";
 import { diffClass, pct, pp, ptp } from "../guide/fmt";
 
 // 통계: 한 줄에 하나씩 핵심 수치만. 자세한 기간·연도별 수치는 기법 → 매매 히스토리, 신호 → 차트 가이드에서.
 const H10 = HORIZONS.indexOf(10);
 const th = "px-3 py-2.5 text-right font-medium";
 const td = "px-3 py-2 text-right";
+// 좁은 화면에서 숨기는 보조 열 (헤더·기준선 행·데이터 행에 같이)
+const thMinor = `${th} hidden md:table-cell`, tdMinor = `${td} hidden md:table-cell`;
 
 export default async function StatsPage() {
   await connection(); // node:sqlite 동기 조회 → 요청 시점 렌더링
@@ -57,8 +59,8 @@ export default async function StatsPage() {
                 <th className="px-3 py-2.5 text-left font-medium" title={`통과 기준: 시작 후 ${PAPER_MIN_DAYS}일 + 청산 ${PAPER_MIN_TRADES}건`}>실시간 가상매매</th>
                 <th className={th}>검증 승률<div className="font-normal text-muted-foreground">{SPLIT.slice(0, 4)}~</div></th>
                 <th className={th}>검증 거래당<div className="font-normal text-muted-foreground">{SPLIT.slice(0, 4)}~</div></th>
-                <th className={`${th} hidden md:table-cell`}>최근 2년 거래당<div className="font-normal text-muted-foreground">{recentFrom.slice(0, 4)}~</div></th>
-                <th className={`${th} hidden md:table-cell`}>검증 청산</th>
+                <th className={thMinor}>최근 2년 거래당<div className="font-normal text-muted-foreground">{recentFrom.slice(0, 4)}~</div></th>
+                <th className={thMinor}>검증 청산</th>
               </tr>
             </thead>
             <tbody>
@@ -86,8 +88,8 @@ export default async function StatsPage() {
                     </td>
                     <td className={`${td} font-semibold`}>{pct(test?.winRate)}</td>
                     <td className={`${td} ${diffClass(test?.expectancy)}`}>{pp(test?.expectancy, 2)}</td>
-                    <td className={`${td} hidden md:table-cell ${diffClass(recent?.expectancy)}`}>{pp(recent?.expectancy, 2)}</td>
-                    <td className={`${td} hidden md:table-cell text-muted-foreground`}>{test?.n.toLocaleString() ?? 0}</td>
+                    <td className={`${tdMinor} ${diffClass(recent?.expectancy)}`}>{pp(recent?.expectancy, 2)}</td>
+                    <td className={`${tdMinor} text-muted-foreground`}>{test?.n.toLocaleString() ?? 0}</td>
                   </tr>
                 );
               })}
@@ -105,11 +107,11 @@ export default async function StatsPage() {
                 <th className="px-3 py-2.5 text-left font-medium">신호</th>
                 <th className={th}>검증 승률<div className="font-normal text-muted-foreground">{SIGNAL_SPLIT.slice(0, 4)}~</div></th>
                 <th className={th} title="같은 기간 아무 날이나 샀을 때와의 승률 차이">기준선 대비<div className="font-normal text-muted-foreground">검증</div></th>
-                <th className={`${th} hidden md:table-cell`}>전체 승률</th>
-                <th className={`${th} hidden md:table-cell`} title="같은 기간 아무 날이나 샀을 때와의 승률 차이">기준선 대비<div className="font-normal text-muted-foreground">전체</div></th>
-                <th className={`${th} hidden md:table-cell`}>전체 평균</th>
-                <th className={`${th} hidden md:table-cell`} title={`${TOUCH_DAYS}일 안에 +${TOUCH * 100}%가 −${TOUCH * 100}%보다 먼저 닿은 비율`}>+{TOUCH * 100}% 먼저</th>
-                <th className={`${th} hidden md:table-cell`}>표본</th>
+                <th className={thMinor}>전체 승률</th>
+                <th className={thMinor} title="같은 기간 아무 날이나 샀을 때와의 승률 차이">기준선 대비<div className="font-normal text-muted-foreground">전체</div></th>
+                <th className={thMinor}>전체 평균</th>
+                <th className={thMinor} title={`${TOUCH_DAYS}일 안에 +${TOUCH * 100}%가 −${TOUCH * 100}%보다 먼저 닿은 비율`}>+{TOUCH * 100}% 먼저</th>
+                <th className={thMinor}>표본</th>
               </tr>
             </thead>
             <tbody>
@@ -117,22 +119,22 @@ export default async function StatsPage() {
                 <td className="px-3 py-2">기준선 <span className="text-xs">(아무 날이나 샀을 때)</span></td>
                 <td className={td}>{pct(baseTest.win)}</td>
                 <td className={td}>—</td>
-                <td className={`${td} hidden md:table-cell`}>{pct(base.win)}</td>
-                <td className={`${td} hidden md:table-cell`}>—</td>
-                <td className={`${td} hidden md:table-cell`}>{pp(base.mean, 2)}</td>
-                <td className={`${td} hidden md:table-cell`}>{pct(baseTouch.tp)}</td>
-                <td className={`${td} hidden md:table-cell`}>{base.n.toLocaleString()}</td>
+                <td className={tdMinor}>{pct(base.win)}</td>
+                <td className={tdMinor}>—</td>
+                <td className={tdMinor}>{pp(base.mean, 2)}</td>
+                <td className={tdMinor}>{pct(baseTouch.tp)}</td>
+                <td className={tdMinor}>{base.n.toLocaleString()}</td>
               </tr>
               {signals.map(({ sg, all, test, touch }) => (
                 <tr key={sg.key} className="border-b border-border/60 last:border-0 ">
                   <td className="px-3 py-2"><Link href={`/guide/${sg.key}`} className="font-medium hover:underline">{sg.name}</Link> <div className="text-xs text-muted-foreground">{sg.group}</div></td>
                   <td className={td}><span className="inline-flex items-center gap-3"><WinScale win={test?.win} base={baseTest.win} min={lo} max={hi} className="hidden sm:inline-block" /><b className="w-12 font-semibold">{pct(test?.win)}</b></span></td>
                   <td className={`${td} ${diffClass(test ? test.win - baseTest.win : null)}`}>{ptp(test ? test.win - baseTest.win : null)}</td>
-                  <td className={`${td} hidden md:table-cell`}>{pct(all?.win)}</td>
-                  <td className={`${td} hidden md:table-cell ${diffClass(all ? all.win - base.win : null)}`}>{ptp(all ? all.win - base.win : null)}</td>
-                  <td className={`${td} hidden md:table-cell ${diffClass(all?.mean)}`}>{pp(all?.mean, 2)}</td>
-                  <td className={`${td} hidden md:table-cell`}>{pct(touch?.tp)}</td>
-                  <td className={`${td} hidden md:table-cell text-muted-foreground`}>{all?.n.toLocaleString() ?? 0}</td>
+                  <td className={tdMinor}>{pct(all?.win)}</td>
+                  <td className={`${tdMinor} ${diffClass(all ? all.win - base.win : null)}`}>{ptp(all ? all.win - base.win : null)}</td>
+                  <td className={`${tdMinor} ${diffClass(all?.mean)}`}>{pp(all?.mean, 2)}</td>
+                  <td className={tdMinor}>{pct(touch?.tp)}</td>
+                  <td className={`${tdMinor} text-muted-foreground`}>{all?.n.toLocaleString() ?? 0}</td>
                 </tr>
               ))}
             </tbody>
@@ -146,27 +148,27 @@ export default async function StatsPage() {
 
 /** 신호별 검증 승률을 한 축에 찍은 분포. 점선 = 기준선, 실선 = 50%. 점을 누르면 차트 가이드로. */
 function WinStrip({ rows, lo, hi, base, since, summary }: { rows: { group: string; dots: { key: string; name: string; win: number }[] }[]; lo: number; hi: number; base: number; since: string; summary: string }) {
-  const at = (v: number) => `${((v - lo) / (hi - lo)) * 100}%`;
+  const at = winAxis(lo, hi);
   const ticks = Array.from({ length: Math.round((hi - lo) * 20) + 1 }, (_, k) => lo + k * 0.05);
   return (
     <section className="rounded-md border bg-card px-4 pt-4 pb-3 sm:px-6 sm:pt-5">
       <h2 className="text-lg font-semibold tracking-tight">{summary}</h2>
       <p className="mt-1 max-w-[72ch] text-sm text-muted-foreground">
-        점 하나가 신호 하나입니다. 신호 다음 날 시가에 사서 10일 보유했을 때 {since}년 이후 승률이고, 점선은 같은 기간 아무 날이나 샀을 때(기준선 {(base * 100).toFixed(1)}%), 실선은 50%입니다.
+        점 하나가 신호 하나입니다. 신호 다음 날 시가에 사서 10일 보유했을 때 {since}년 이후 승률이고, 점선은 같은 기간 아무 날이나 샀을 때(기준선 {pct(base)}), 실선은 50%입니다.
       </p>
       <div className="mt-5 grid grid-cols-[5.5rem_1fr] gap-x-3 sm:grid-cols-[8rem_1fr]">
         {rows.map((r) => (
           <div key={r.group} className="contents">
             <div className="flex items-center border-t py-2 text-xs font-medium text-muted-foreground sm:text-sm">{r.group}</div>
             <div className="relative h-10 border-t">
-              <span className="absolute inset-y-0 w-0 border-l border-dashed border-muted-foreground" style={{ left: at(base) }} />
-              <span className="absolute inset-y-0 w-px bg-foreground/60" style={{ left: at(0.5) }} />
+              <BaseLine at={at} base={base} />
+              <HalfLine at={at} />
               {r.dots.map((d) => (
                 <a
                   key={d.key}
                   href={`/guide/${d.key}`}
-                  title={`${d.name} ${(d.win * 100).toFixed(1)}%`}
-                  aria-label={`${d.name} 승률 ${(d.win * 100).toFixed(1)}%`}
+                  title={`${d.name} ${pct(d.win)}`}
+                  aria-label={`${d.name} 승률 ${pct(d.win)}`}
                   className={`absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card transition-transform hover:scale-150 focus-visible:scale-150 ${d.win >= base ? "bg-up" : "bg-down"}`}
                   style={{ left: at(d.win) }}
                 />
@@ -177,7 +179,7 @@ function WinStrip({ rows, lo, hi, base, since, summary }: { rows: { group: strin
         <div />
         <div className="relative h-6 border-t text-xs text-muted-foreground">
           {ticks.map((t) => (
-            <span key={t} className="tabular absolute top-1 -translate-x-1/2" style={{ left: at(t) }}>{Math.round(t * 100)}%</span>
+            <span key={t} className="tabular absolute top-1 -translate-x-1/2" style={{ left: at(t) }}>{pct(t, 0)}</span>
           ))}
         </div>
       </div>

@@ -134,18 +134,17 @@ export const TECHNIQUES: Technique[] = [
 ];
 
 // 요청마다 전 종목 재계산은 무거우므로, 데이터 기준일이 바뀔 때까지 결과를 메모리에 보관한다.
-// 키에 MAX(rowid)도 넣는다: 수집(collect)은 종목별로 커밋하므로, 수집 도중 요청이 오면 기준일만으로는
-// 일부 종목만 갱신된 데이터가 하루 종일 캐시에 남는다.
+// 키 = collect가 전 종목 수집을 마칠 때 남기는 data_version (종목별 커밋 도중의 부분 데이터를 캐시하지 않게).
+// data_version이 아직 없는 DB(새 collect 전)는 MAX(rowid)로 대신한다. 둘 다 인덱스 조회라 요청마다 싸다.
 let cache: { asOf: string; version: string; u: ReturnType<typeof loadUniverse>; trades: Map<string, (Trade & { excess?: number })[]>; names: Map<string, string> } | null = null;
 
 function ensure() {
   const db = openDb();
-  let asOf: string;
   try {
-    const r = db.prepare('SELECT MAX(date) AS d, MAX(rowid) AS v FROM candles').get() as { d: string; v: number | null };
-    asOf = r.d;
-    const version = `${r.d}|${r.v}`;
+    const dv = (db.prepare("SELECT value FROM paper_meta WHERE key = 'data_version'").get() as { value: string } | undefined)?.value;
+    const version = dv ?? `rowid:${(db.prepare('SELECT MAX(rowid) AS v FROM candles').get() as { v: number | null }).v}`;
     if (!cache || cache.version !== version) {
+      const asOf = (db.prepare('SELECT MAX(date) AS d FROM candles').get() as { d: string }).d;
       const names = new Map((db.prepare('SELECT market, korean_name FROM markets').all() as { market: string; korean_name: string }[]).map((r) => [r.market, r.korean_name]));
       cache = { asOf, version, u: loadUniverse(), trades: new Map(), names };
     }

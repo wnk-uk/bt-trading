@@ -9,6 +9,8 @@ const FS = 17; // 글자 크기 (viewBox 단위 — 화면 폭에 맞춰 함께 
 const halo = { paintOrder: 'stroke', stroke: 'var(--card)', strokeWidth: 5, strokeLinejoin: 'round' } as const;
 // 양봉 빨강 · 음봉 파랑 (국내 관례, globals.css 토큰)
 const UP = 'var(--up)', DOWN = 'var(--down)';
+/** 이동평균선 색 — 선과 범례가 같이 쓴다. */
+export const SMA_COLOR = { sma20: '#f59e0b', sma50: '#6366f1' } as const;
 
 export type ChartMark = { i: number; label: string; color: string }; // 세로선 (셋업·신호·진입·청산)
 export type ChartLevel = { price: number; label: string; color: string }; // 가로 점선 (익절·손절·박스·청산선)
@@ -127,8 +129,8 @@ export default function CandleChart({ bars, sma20, sma50, marks = [], levels = [
         <rect key={`h${i}`} x={x(i) - bw / 2 - 6} y={y(bars[i].high) - 6} width={bw + 12} height={y(bars[i].low) - y(bars[i].high) + 12} fill="none" stroke="var(--foreground)" strokeWidth={2.5} rx={5} />
       ))}
 
-      <path d={path(sma20, y)} fill="none" stroke="#f59e0b" strokeWidth={2.2} />
-      <path d={path(sma50, y)} fill="none" stroke="#6366f1" strokeWidth={2.2} />
+      <path d={path(sma20, y)} fill="none" stroke={SMA_COLOR.sma20} strokeWidth={2.2} />
+      <path d={path(sma50, y)} fill="none" stroke={SMA_COLOR.sma50} strokeWidth={2.2} />
       {lines.map((l, k) => (
         <path key={`l${k}`} d={path(l.values, y)} fill="none" stroke={l.color} strokeWidth={l.width ?? 2.2} strokeDasharray={l.dash ? '6 4' : undefined} />
       ))}
@@ -168,5 +170,15 @@ export default function CandleChart({ bars, sma20, sma50, marks = [], levels = [
       ))}
       {log && <text x={plotW - 6} y={PH - 8} textAnchor="end" fontSize={FS - 2} className="fill-muted-foreground">로그 스케일</text>}
     </svg>
+  );
+}
+
+/** 20·50일선 범례 (차트 아래 한 줄에 넣는 조각). */
+export function SmaLegend() {
+  return (
+    <>
+      <span><span style={{ color: SMA_COLOR.sma20 }}>━</span> 20일선</span>
+      <span><span style={{ color: SMA_COLOR.sma50 }}>━</span> 50일선</span>
+    </>
   );
 }

@@ -183,7 +183,7 @@ export function getPaperState(): PaperState {
     const asOf = (db.prepare('SELECT MAX(date) AS d FROM candles').get() as { d: string }).d;
     // 종목별 마지막 종가 (기준일 봉이 없는 거래중단·폐지 종목도 마지막 값으로 평가 — 거래 상세 화면과 같은 기준)
     const lastClose = new Map(
-      (db.prepare('SELECT c.market, c.close FROM candles c JOIN (SELECT market, MAX(date) AS d FROM candles GROUP BY market) m ON c.market = m.market AND c.date = m.d').all() as { market: string; close: number }[]).map((r) => [r.market, r.close]),
+      (db.prepare('SELECT m.market, (SELECT close FROM candles c WHERE c.market = m.market ORDER BY date DESC LIMIT 1) AS close FROM markets m').all() as { market: string; close: number }[]).map((r) => [r.market, r.close]),
     );
     const perVariant = (key: string, legacy: boolean) =>
       Object.fromEntries(PAPER_VARIANTS.map((v) => [v, meta(db, `${key}:${v}`) ?? (legacy && (v === 'regime' || v === 'noregime') ? meta(db, key) : undefined) ?? null])) as Record<PaperVariant, string | null>;

@@ -5,7 +5,7 @@ import { getPaperRow, PAPER_LABEL } from "../../lib/paper.mts";
 import { getTechniqueTrades, getUniverse, PAPER_TECHNIQUE, STATUS_LABEL, TECHNIQUES } from "../../lib/techniques.mts";
 import { explainTrade, type Check, type Tone } from "../../lib/explain.mts";
 import { COST, grossReturn, sellFill, netReturn } from "../../lib/strategy.mts";
-import CandleChart from "../components/CandleChart";
+import CandleChart, { SmaLegend } from "../components/CandleChart";
 import { eok, krw, retClass, signedPct } from "../components/ui";
 import { BASE_STAKE, advTier, capTier, stakeFor } from "../../lib/sizing.mts";
 
@@ -14,7 +14,7 @@ import { BASE_STAKE, advTier, capTier, stakeFor } from "../../lib/sizing.mts";
 //   /trade?t=<기법>&m=<종목>&s=<신호일>   매매 히스토리의 과거 가상매매 거래
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-const TONE: Record<Tone, string> = { setup: "#a855f7", signal: "var(--foreground)", entry: "var(--info)", exit: "var(--muted-foreground)", tp: "var(--up)", sl: "var(--down)", box: "#a855f7", stop: "#f59e0b" };
+const TONE: Record<Tone, string> = { setup: "#a855f7", signal: "var(--foreground)", entry: "var(--info)", exit: "var(--muted-foreground)", tp: "var(--up)", sl: "var(--down)", box: "#a855f7", stop: "var(--warn)" };
 
 function Checks({ title, date, checks }: { title: string; date: string | null; checks: Check[] }) {
   return (
@@ -155,8 +155,7 @@ export default async function TradePage({ searchParams }: PageProps<"/trade">) {
       <section className="rounded-md border bg-card p-3">
         <CandleChart bars={bars} sma20={s.sma20.slice(from, to + 1)} sma50={s.sma50.slice(from, to + 1)} marks={marks} levels={levels} />
         <div className="mt-1 flex flex-wrap gap-4 px-1 text-xs text-muted-foreground">
-          <span><span style={{ color: "#f59e0b" }}>━</span> 20일선</span>
-          <span><span style={{ color: "#6366f1" }}>━</span> 50일선</span>
+          <SmaLegend />
           {ex.marks.map((m) => <span key={m.label}><span style={{ color: TONE[m.tone] }}>│</span> {m.label} {m.date}</span>)}
         </div>
       </section>

@@ -64,7 +64,7 @@ export default async function GuidePage() {
                     {([["전체", all, base], ["2023~ 검증", test, baseTest]] as const).map(([label, h, b]) => (
                       <div key={label} className="grid grid-cols-[7.5rem_auto_1fr] items-center gap-3">
                         <dt className="text-xs whitespace-nowrap text-muted-foreground">10일 · {label}</dt>
-                        <WinScale win={h?.win} base={b.win} min={0.2} max={0.6} />
+                        <WinScale win={h?.win} base={b.win} />
                         <dd className="whitespace-nowrap">
                           <b className="font-semibold">{pct(h?.win)}</b> <span className={`text-xs ${diffClass(h ? h.win - b.win : null)}`}>{ptp(h ? h.win - b.win : null)}</span>
                           <span className="ml-2 text-xs text-muted-foreground">평균 {pp(h?.mean)}</span>
