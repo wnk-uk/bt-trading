@@ -1,0 +1,43 @@
+{
+  "name": "bt",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "collect": "node scripts/collect.mts",
+    "check:data": "node scripts/check-data.mts",
+    "sim": "node scripts/sim.mts",
+    "test:strategy": "node scripts/test-strategy.mts",
+    "paper": "node scripts/paper.mts",
+    "test:paper": "node scripts/test-paper.mts",
+    "daily": "node scripts/collect.mts && node scripts/mcap.mts && node scripts/paper.mts",
+    "mcap": "node scripts/mcap.mts",
+    "tune": "node scripts/tune.mts",
+    "momentum": "node scripts/momentum.mts",
+    "accum": "node scripts/accum.mts",
+    "test:accum": "node scripts/test-accum.mts",
+    "breakout": "node scripts/breakout.mts",
+    "winrate": "node scripts/winrate.mts",
+    "test:exits": "node scripts/test-exits.mts",
+    "watch": "node scripts/watch.mts",
+    "test:explain": "node scripts/test-explain.mts"
+  },
+  "dependencies": {
+    "next": "16.2.10",
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^24.19.4",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.2.10",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  }
+}
