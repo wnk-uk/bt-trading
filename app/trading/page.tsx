@@ -8,6 +8,7 @@ import {
 import { Chip, krw } from "../components/ui";
 import { getUniverse } from "../../lib/techniques.mts";
 import Term from "../components/Term";
+import ContextButton from "../components/ContextButton";
 import { diffClass, pct, pp } from "../guide/fmt";
 
 // 투자자 선별: 투자자마다 판단 방식이 다르고, 그 판단으로 매매 기법 목록에서 기법을 골라 100만 원으로 매매한다.
@@ -118,6 +119,7 @@ export default async function TradingPage({ searchParams }: { searchParams: Prom
                     <Link href={`/trading/${x.inv.id}`} className="font-medium hover:underline">투자자 #{x.inv.id}</Link>
                     <span className="ml-2 text-xs text-muted-foreground">{x.inv.generation}세대</span>
                     {x.passed && <span className="ml-2 rounded bg-up-soft px-1.5 py-0.5 text-xs text-up">최종 후보</span>}
+                    <span className="ml-2"><ContextButton id={x.inv.id} /></span>
                     <div className="mt-1 text-xs text-muted-foreground">{describeJudgment(x.inv.judgment)}</div>
                     <div className="mt-1 text-xs"><span className="text-muted-foreground">지금 고른 기법</span> {x.now.techs.length ? x.now.techs.map((t) => shortTech(t.tech)).join(" / ") : <span className="text-muted-foreground">조건에 맞는 기법 없음 (현금 보유)</span>}</div>
                     {x.live.trades.some((t) => !t.exitDate) && <div className="mt-1 text-xs"><span className="text-muted-foreground">보유</span> {x.live.trades.filter((t) => !t.exitDate).map((t) => <span key={t.market} className="mr-2 whitespace-nowrap">{names.get(t.market) ?? t.market.replace("KRW-", "")} <span className={diffClass(t.ret)}>{pp(t.ret)}</span></span>)}</div>}

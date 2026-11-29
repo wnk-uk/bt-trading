@@ -7,6 +7,7 @@ import { listSelections } from "../../../lib/real.mts";
 import { krw } from "../../components/ui";
 import { diffClass, pct, pp } from "../../guide/fmt";
 import { selectInvestor } from "../actions";
+import ContextButton from "../../components/ContextButton";
 
 const won = (v: number) => `${krw(Math.round(v))}원`;
 const th = "px-3 py-2.5 text-right font-medium";
@@ -31,6 +32,7 @@ export default async function InvestorPage({ params, searchParams }: { params: P
           투자자 #{x.inv.id}
           {x.inv.retired && <span className="ml-3 align-middle text-sm font-normal text-muted-foreground">{x.inv.retired} 탈락</span>}
           {x.passed && <span className="ml-3 rounded bg-up-soft px-2 py-0.5 align-middle text-sm text-up">최종 후보</span>}
+          <span className="ml-3 align-middle"><ContextButton id={x.inv.id} size="md" /></span>
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">{x.inv.generation}세대 · {x.inv.born} 생김{x.inv.parents ? ` · 부모 #${x.inv.parents.replace(",", ", #")}` : ""} · 기준일 {asOf}</p>
       </div>
