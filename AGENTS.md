@@ -67,7 +67,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## 운영 (메인 PC: Windows, `C:\dev\bt`)
 - 매일 KST 09:10 `scripts/daily.bat` → `npm run daily` (collect → mcap → paper → league). 작업 스케줄러 `bt-daily`.
 - 로그인 시 `node scripts/watch.mts` 상시 실행. 작업 스케줄러 `bt-watch`. 로그는 `logs/`.
-- **실시간 매매 엔진** `npm run live` (로그인 시 작업 스케줄러 `bt-live` → `scripts/live.bat`, 시간 제한 없음·실패 시 1분 후 재시작, 로그 `logs/live.log`): 매시 정각 직후 전 종목 1시간봉 수집 → (하루 한 번) 기법 성적 → 마감 처리(마감 기준 매도 · 주기가 된 투자자 기법 다시 고르기 · 업비트 현재가로 매수), KST 09시엔 원형 탁자. 장중 웹소켓 체결가로 익절·손절 즉시 기록, 현재가 1분·평가액 1시간마다 저장. 가상 체결만(주문 없음). 투자자 실시간 계좌는 이 기록(`league_trades`)으로 계산하고 일봉 가정은 과거 참고에만 쓴다.
+- **실시간 매매 엔진** `npm run live` (로그인 시 작업 스케줄러 `bt-live` → `wscript scripts/hidden.vbs scripts/live.bat` 창 없이, 시간 제한 없음·실패 시 1분 후 재시작, 로그 `logs/live.log`): 매시 정각 직후 전 종목 1시간봉 수집 → (하루 한 번) 기법 성적 → 마감 처리(마감 기준 매도 · 주기가 된 투자자 기법 다시 고르기 · 업비트 현재가로 매수), KST 09시엔 원형 탁자. 장중 웹소켓 체결가로 익절·손절 즉시 기록, 현재가 1분·평가액 1시간마다 저장. 가상 체결만(주문 없음). 투자자 실시간 계좌는 이 기록(`league_trades`)으로 계산하고 일봉 가정은 과거 참고에만 쓴다.
 - 웹 서버: `npx next build` 후 `npx next start -p 3100`.
 - 업비트 일봉은 KST 09:00에 마감 — 그 전엔 전날 봉이 최신인 게 정상.
 
