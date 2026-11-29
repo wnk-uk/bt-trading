@@ -63,6 +63,7 @@ export const exitKindLabel: Record<InvestorExit['kind'], string> = { hold: '정�
 // ── 투자자의 판단 방식 ─────────────────────────────────────
 
 export type Judgment = {
+  // ── 기법을 고르는 기준 (성적표를 어떻게 읽나)
   metric: 'win' | 'mean' | 'safe'; // 승률 최고 / 거래당 수익 최고 / 거래당 수익이 플러스인 것 중 승률 최고
   window: 0 | 90 | 30 | 7; // 성적을 보는 기간 (일, 0 = 보관한 전 기간)
   minTrades: 30 | 100; // 그 기간 거래가 이만큼 이상인 기법만 믿음
@@ -70,21 +71,53 @@ export type Judgment = {
   btc: 'any' | 'bull'; // BTC 280일선 위일 때만 사는 기법만 쓸지
   topK: 1 | 3; // 동시에 쓰는 기법 수
   every: 1 | 7; // 다시 고르는 주기 (일)
+  recency: 'flat' | 'recent'; // 기간 성적만 / 기간의 마지막 1/4 성적을 절반 비중으로 더 봄
+  stable: 'no' | 'yes'; // 기간 마지막 1/4 성적이 기간 전체보다 나빠지는(꺾이는) 기법은 뺌
+  memory: 'no' | 'yes'; // 자기가 최근 7일 실제로 써서 손해 본 기법은 안 씀
+  // ── 종목·시점·돈 관리 (매수할 때 거름)
+  liq: 'any' | 'big' | 'small'; // 24시간 거래대금 100억 이상만 / 50억 미만만
+  pumped: 'ok' | 'avoid'; // 최근 24시간에 15% 넘게 오른 종목은 안 삼
+  hours: 'all' | 'day' | 'night'; // 한국 시간 낮(09~21시)에만 / 밤(21~09시)에만 삼
+  btcTrend: 'any' | 'notDown'; // BTC가 최근 24시간 3% 넘게 떨어졌으면 안 삼
+  confirm: 'no' | 'yes'; // 같은 종목에 다른 매수 신호도 최근 3시간 안에 떠야 삼
+  slots: 3 | 5 | 10; // 동시에 들고 있는 최대 종목 수 (한 종목 = 계좌의 1/slots)
+  pause: 'no' | 'yes'; // 계좌가 최고점 대비 10% 넘게 빠져 있으면 새로 안 삼
 };
 const J_SPACE = {
   metric: ['win', 'mean', 'safe'], window: [0, 90, 30, 7], minTrades: [30, 100],
   exit: ['any', 'hold', 'tpsl', 'ma20'], btc: ['any', 'bull'], topK: [1, 3], every: [1, 7],
+  recency: ['flat', 'recent'], stable: ['no', 'yes'], memory: ['no', 'yes'],
+  liq: ['any', 'big', 'small'], pumped: ['ok', 'avoid'], hours: ['all', 'day', 'night'], btcTrend: ['any', 'notDown'],
+  confirm: ['no', 'yes'], slots: [3, 5, 10], pause: ['no', 'yes'],
 } as const;
 type JDim = keyof typeof J_SPACE;
-const J_DIMS = Object.keys(J_SPACE) as JDim[];
+export const J_DIMS = Object.keys(J_SPACE) as JDim[];
+export const J_COMBOS = J_DIMS.reduce((n, d) => n * J_SPACE[d].length, 1); // 판단 방식 조합 수
+export const LIQ_BIG = 10_000_000_000, LIQ_SMALL = 5_000_000_000; // 24시간 거래대금 기준
+export const PUMP_LIMIT = 0.15, BTC_DROP = -0.03, PAUSE_DD = -0.1, MEMORY_DAYS = 7, CONFIRM_BARS = 3;
 
 export const judgmentKey = (j: Judgment) => J_DIMS.map((d) => `${d}=${j[d]}`).join('|');
 export const METRIC_LABEL: Record<Judgment['metric'], string> = { win: '승률이 가장 높은', mean: '거래당 수익이 가장 큰', safe: '거래당 수익이 플러스인 것 중 승률이 가장 높은' };
 export const windowLabel = (w: Judgment['window']) => (w === 0 ? '보관한 전 기간' : w === 90 ? '최근 3개월' : w === 30 ? '최근 1개월' : '최근 1주');
+/** 판단 방식의 매수 쪽 조건만 짧게 (없으면 빈 배열). */
+export function buyFilters(j: Judgment): string[] {
+  return [
+    j.liq === 'big' ? '거래대금 100억+ 종목만' : j.liq === 'small' ? '거래대금 50억 미만 종목만' : null,
+    j.pumped === 'avoid' ? '24시간 15%+ 급등 종목 제외' : null,
+    j.hours === 'day' ? '낮(09~21시)에만' : j.hours === 'night' ? '밤(21~09시)에만' : null,
+    j.btcTrend === 'notDown' ? 'BTC 24시간 −3% 이하면 쉼' : null,
+    j.confirm === 'yes' ? '다른 신호도 같이 떠야 삼' : null,
+    `최대 ${j.slots}종목`,
+    j.pause === 'yes' ? '계좌 −10%면 쉼' : null,
+  ].filter((x): x is string => !!x);
+}
 /** 판단 방식을 한 문장으로. */
 export function describeJudgment(j: Judgment) {
-  const cond = [j.exit !== 'any' ? `${exitKindLabel[j.exit]} 방식만` : null, j.btc === 'bull' ? 'BTC 280일선 조건이 있는 것만' : null].filter(Boolean).join(', ');
-  return `${windowLabel(j.window)} 성적에서 ${METRIC_LABEL[j.metric]} 기법 ${j.topK}개를 골라 씀 (거래 ${j.minTrades}건 이상${cond ? `, ${cond}` : ''}) · ${j.every === 1 ? '매일' : '매주'} 다시 고름`;
+  const cond = [
+    j.exit !== 'any' ? `${exitKindLabel[j.exit]} 방식만` : null, j.btc === 'bull' ? 'BTC 280일선 조건이 있는 것만' : null,
+    j.recency === 'recent' ? '최근 성적 더 중시' : null, j.stable === 'yes' ? '꺾이는 기법 제외' : null, j.memory === 'yes' ? '최근 손해 본 기법 제외' : null,
+  ].filter(Boolean).join(', ');
+  return `${windowLabel(j.window)} 성적에서 ${METRIC_LABEL[j.metric]} 기법 ${j.topK}개를 골라 씀 (거래 ${j.minTrades}건 이상${cond ? `, ${cond}` : ''}) · ${j.every === 1 ? '매일' : '매주'} 다시 고름 · 매수: ${buyFilters(j).join(', ')}`;
 }
 
 export type Investor = { id: number; key: string; judgment: Judgment; generation: number; born: string; retired: string | null; parents: string | null };
@@ -292,16 +325,17 @@ function rng(seed: number) {
 const pickOf = <T,>(r: () => number, a: readonly T[]) => a[Math.floor(r() * a.length)];
 
 /** 1세대: 판단 방식 전체 조합(768개)에서 POPULATION명을 겹치지 않게 뽑는다 (고정 시드). */
+/** 1세대: 판단 방식 전체 조합(J_COMBOS개, 수백만)에서 POPULATION명을 겹치지 않게 무작위로 뽑는다 (고정 시드). */
 function gen0(): Judgment[] {
-  const all: Judgment[] = [];
-  const rec = (k: number, cur: Partial<Judgment>) => {
-    if (k === J_DIMS.length) { all.push(cur as Judgment); return; }
-    for (const v of J_SPACE[J_DIMS[k]]) rec(k + 1, { ...cur, [J_DIMS[k]]: v });
-  };
-  rec(0, {});
-  const r = rng(1);
-  for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
-  return all.slice(0, POPULATION);
+  const r = rng(1), seen = new Set<string>(), out: Judgment[] = [];
+  while (out.length < POPULATION) {
+    const j = Object.fromEntries(J_DIMS.map((d) => [d, pickOf(r, J_SPACE[d] as readonly unknown[])])) as Judgment;
+    const k = judgmentKey(j);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(j);
+  }
+  return out;
 }
 
 function mutate(j: Judgment, r: () => number): Judgment {
@@ -348,7 +382,8 @@ export function runLeague(path?: string): GenLog {
     const valid = (j: Judgment) => J_DIMS.every((d) => (J_SPACE[d] as readonly unknown[]).includes(j[d]));
     if (all.some((x) => !valid(x.judgment))) {
       db.exec('DELETE FROM investors');
-      for (const t of ['league_daily', 'league_equity', 'league_picks']) try { db.exec(`DELETE FROM ${t}`); } catch { /* 아직 없는 표 */ }
+      // 투자자 번호가 1부터 다시 쓰이므로 예전 투자자의 기록도 함께 지움
+      for (const t of ['league_daily', 'league_equity', 'league_picks', 'league_trades', 'league_reports', 'league_feedback']) try { db.exec(`DELETE FROM ${t}`); } catch { /* 아직 없는 표 */ }
       all = [];
     }
     if (all.length === 0) {
@@ -494,19 +529,31 @@ export function prefixer(stats: TechniqueStat[]) {
 }
 
 /** 판단 방식 j로 date 시점에 고르는 기법 (그 전에 끝난 거래 성적만 봄). */
-export function choose(j: Judgment, stats: TechniqueStat[], perf: ReturnType<typeof prefixer>, date: string): { k: number; n: number; win: number; mean: number }[] {
+/**
+ * 판단 방식 j로 date 시점에 고르는 기법 (그 전에 끝난 거래 성적만 봄).
+ * exclude = 자기가 최근 실제로 써서 손해 본 기법(memory 판단일 때 엔진이 넘김).
+ */
+export function choose(j: Judgment, stats: TechniqueStat[], perf: ReturnType<typeof prefixer>, date: string, exclude?: Set<string>): { k: number; n: number; win: number; mean: number }[] {
+  const days = j.window || 365;
   const from = j.window ? addDays(date, -j.window) : null;
-  const cand: { k: number; n: number; win: number; mean: number }[] = [];
+  const tail = addDays(date, -Math.max(7, Math.round(days / 4))); // 기간의 마지막 1/4
+  const cand: { k: number; n: number; win: number; mean: number; score: number }[] = [];
   stats.forEach((s, k) => {
     if (j.exit !== 'any' && s.tech.exit.kind !== j.exit) return;
     if (j.btc === 'bull' && s.tech.btc !== 'bull') return;
+    if (j.memory === 'yes' && exclude?.has(s.key)) return;
     const p = perf(k, from, date);
     if (!p || p.n < j.minTrades) return;
-    if (j.metric === 'safe' && p.mean <= 0) return;
-    cand.push({ k, ...p });
+    const q = j.recency === 'recent' || j.stable === 'yes' ? perf(k, tail, date) : null;
+    const val = (x: { win: number; mean: number }) => (j.metric === 'mean' ? x.mean : x.win);
+    if (j.stable === 'yes' && (!q || val(q) < val(p) - (j.metric === 'mean' ? 0.005 : 0.05))) return; // 최근이 꺾임
+    const mean = j.recency === 'recent' && q ? (p.mean + q.mean) / 2 : p.mean;
+    const win = j.recency === 'recent' && q ? (p.win + q.win) / 2 : p.win;
+    if (j.metric === 'safe' && mean <= 0) return;
+    cand.push({ k, n: p.n, win, mean, score: j.metric === 'mean' ? mean : win });
   });
-  cand.sort(j.metric === 'mean' ? (a, b) => b.mean - a.mean || b.n - a.n : (a, b) => b.win - a.win || b.mean - a.mean);
-  return cand.slice(0, j.topK);
+  cand.sort((a, b) => b.score - a.score || b.mean - a.mean || b.n - a.n);
+  return cand.slice(0, j.topK).map((c) => ({ k: c.k, n: c.n, win: c.win, mean: c.mean }));
 }
 
 export type Pick = { from: string; techs: { key: string; tech: Tech; n: number; win: number; mean: number }[] };

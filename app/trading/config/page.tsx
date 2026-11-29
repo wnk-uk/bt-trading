@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { computeLeague, liveStartOf, nextSelection, readLeagueStart, CAPITAL, GEN_DAYS, MIN_ORDER, PASS_DAYS, PASS_TRADES, SELECT_MIN_TRADES, SLOTS } from "../../../lib/investors.mts";
+import { computeLeague, liveStartOf, nextSelection, readLeagueStart, CAPITAL, GEN_DAYS, MIN_ORDER, PASS_DAYS, PASS_TRADES, SELECT_MIN_TRADES } from "../../../lib/investors.mts";
 import { krw } from "../../components/ui";
 import { saveLeagueStart } from "../actions";
 
@@ -48,7 +48,7 @@ export default async function ConfigPage({ searchParams }: { searchParams: Promi
         <h2 className="font-semibold">현재 규칙 <span className="text-sm font-normal text-muted-foreground">· 바꾸려면 말씀해 주세요 (코드 `lib/investors.mts`)</span></h2>
         <dl className="mt-2 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[12rem_1fr]">
           <dt className="text-muted-foreground">투자자 1인당 시작 금액</dt><dd>{won(CAPITAL)}</dd>
-          <dt className="text-muted-foreground">동시 보유 최대</dt><dd>{SLOTS}종목 (한 종목에 계좌의 1/{SLOTS}까지)</dd>
+          <dt className="text-muted-foreground">동시 보유 최대</dt><dd>투자자 판단에 따라 3·5·10종목 (한 종목에 계좌의 1/그 수)</dd>
           <dt className="text-muted-foreground">최소 주문 금액</dt><dd>{won(MIN_ORDER)}</dd>
           <dt className="text-muted-foreground">선발 주기</dt><dd>{GEN_DAYS}일 (실시간 거래 {SELECT_MIN_TRADES}건 이상 끝난 투자자만 대상)</dd>
           <dt className="text-muted-foreground">최종 후보 기준</dt><dd>실시간 {PASS_DAYS}일 · {PASS_TRADES}건 이상 + 계좌·거래당 수익 플러스</dd>

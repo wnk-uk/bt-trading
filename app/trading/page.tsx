@@ -2,7 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import {
   computeLeague, describeJudgment, shortTech, loadDailyRanks, nextSelection, readLeagueStart, liveStartOf, windowLabel,
-  CAPITAL, CATALOG, GEN_DAYS, PASS_DAYS, PASS_TRADES, SELECT_MIN_TRADES, SLOTS, WIN_RANK_MIN,
+  CAPITAL, CATALOG, GEN_DAYS, PASS_DAYS, PASS_TRADES, SELECT_MIN_TRADES, WIN_RANK_MIN, J_COMBOS,
   type Account, type LeagueRow, type Judgment,
 } from "../../lib/investors.mts";
 import { Chip, krw } from "../components/ui";
@@ -84,8 +84,8 @@ export default async function TradingPage({ searchParams }: { searchParams: Prom
       <section className="rounded-md border bg-card px-4 py-4 text-sm sm:px-6">
         <h2 className="font-semibold">어떻게 움직이나</h2>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
-          <li><b className="text-foreground">판단:</b> 투자자마다 &ldquo;어떤 성적(승률·거래당 수익)을, 어느 기간(전체·3개월·1개월·1주)으로, 어떤 조건에서 볼지&rdquo;가 다릅니다. 고를 때는 <b className="text-foreground">그 시점까지 끝난 거래의 성적만</b> 봅니다.</li>
-          <li><b className="text-foreground">매매(실시간):</b> <b className="text-foreground">매시 정각 1시간봉이 끝날 때마다</b> 고른 기법의 신호가 뜬 종목을 그 순간 업비트 현재가로 사고, 익절·손절은 체결가가 닿는 즉시(초 단위) 팝니다. 보유 시간·20시간선 기준 매도는 해당 1시간봉 마감 때 현재가로. 동시에 최대 {SLOTS}종목, 한 종목에 계좌의 1/{SLOTS}까지. <Term k="fee">수수료</Term>·<Term k="slippage">슬리피지</Term> 포함.</li>
+          <li><b className="text-foreground">판단:</b> 투자자마다 판단 조건 17가지(조합 {J_COMBOS.toLocaleString()}가지)가 다릅니다 — 기법을 고를 때 어떤 성적을 어느 기간으로 보고 최근 흐름·자기 실패를 따지는지, 살 때 어떤 종목·시간대·BTC 흐름을 피하고 몇 종목까지 들고 계좌가 빠지면 쉬는지. 고를 때는 <b className="text-foreground">그 시점까지 끝난 거래의 성적만</b> 봅니다.</li>
+          <li><b className="text-foreground">매매(실시간):</b> <b className="text-foreground">매시 정각 1시간봉이 끝날 때마다</b> 고른 기법의 신호가 뜬 종목을 그 순간 업비트 현재가로 사고, 익절·손절은 체결가가 닿는 즉시(초 단위) 팝니다. 보유 시간·20시간선 기준 매도는 해당 1시간봉 마감 때 현재가로. 동시 보유 종목 수(3·5·10)와 종목·시간대·BTC 흐름 조건은 투자자 판단에 따라 다릅니다. <Term k="fee">수수료</Term>·<Term k="slippage">슬리피지</Term> 포함.</li>
           <li><b className="text-foreground">순위:</b> 매일 오전 9시에 실시간 계좌로 수익 순위·승률 순위(끝난 거래 {WIN_RANK_MIN}건 이상)를 기록합니다.</li>
           <li><b className="text-foreground">선발:</b> {GEN_DAYS}일마다 실시간 거래 {SELECT_MIN_TRADES}건 이상인 투자자를 수익률로 줄 세워 하위 절반을 탈락시키고, 상위 절반의 판단 방식을 섞고 조금 바꿔 새 투자자를 만듭니다.</li>
         </ul>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { computeLeague, describeJudgment, describeTech, shortTech, CAPITAL, SLOTS, type Account, type Pick } from "../../../lib/investors.mts";
+import { computeLeague, describeJudgment, describeTech, shortTech, CAPITAL, type Account, type Pick } from "../../../lib/investors.mts";
 import { getUniverse } from "../../../lib/techniques.mts";
 import { listSelections } from "../../../lib/real.mts";
 import { krw } from "../../components/ui";
@@ -40,7 +40,7 @@ export default async function InvestorPage({ params, searchParams }: { params: P
       <section className="rounded-md border bg-card px-4 py-4 text-sm sm:px-6">
         <h2 className="font-semibold">판단 방식</h2>
         <p className="mt-1">{describeJudgment(x.inv.judgment)}</p>
-        <p className="mt-1 text-xs text-muted-foreground">고를 때는 그 시점까지 끝난 거래의 성적만 봅니다. 돈 관리: 시작 {won(CAPITAL)}, 동시에 최대 {SLOTS}종목, 한 종목에 계좌의 1/{SLOTS}까지.</p>
+        <p className="mt-1 text-xs text-muted-foreground">고를 때는 그 시점까지 끝난 거래의 성적만 봅니다. 돈 관리: 시작 {won(CAPITAL)}, 동시에 최대 {x.inv.judgment.slots}종목, 한 종목에 계좌의 1/{x.inv.judgment.slots}까지. 자세한 조건은 context 버튼.</p>
         <h3 className="mt-4 font-semibold">지금 고른 기법 <span className="font-normal text-muted-foreground">· {x.now.from} 기준</span></h3>
         <PickList pick={x.now} />
       </section>

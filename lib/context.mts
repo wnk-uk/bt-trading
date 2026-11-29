@@ -2,7 +2,7 @@ import { openDb } from './db.mts';
 import { ensureLive, kstStartKey, type LiveTrade } from './live.mts';
 import {
   computeLeague, choose, describeJudgment, describeTech, loadTechniqueStats, prefixer, shortTech, windowLabel, METRIC_LABEL, exitKindLabel,
-  CAPITAL, SLOTS, MIN_ORDER, TPSL_MAX_HOURS, GEN_DAYS, SELECT_MIN_TRADES, PASS_DAYS, PASS_TRADES, readLeagueStart, liveStartOf,
+  CAPITAL, MIN_ORDER, MEMORY_DAYS, PUMP_LIMIT, BTC_DROP, CONFIRM_BARS, PAUSE_DD, TPSL_MAX_HOURS, GEN_DAYS, SELECT_MIN_TRADES, PASS_DAYS, PASS_TRADES, readLeagueStart, liveStartOf,
   type InvestorExit, type Judgment,
 } from './investors.mts';
 import { loadRoundTable } from './roundtable.mts';
@@ -84,12 +84,22 @@ export function buildContext(id: number) {
         btc: j.btc === 'bull' ? 'BTC가 280일 평균선 위일 때만 사는 기법만 쓴다' : 'BTC 조건은 가리지 않는다',
         topK: `동시에 기법 ${j.topK}개를 쓰고, 같은 시각 신호가 겹치면 순위가 높은 기법 → 거래대금 큰 종목 순`,
         every: j.every === 1 ? '매일 다시 고른다' : '매주 다시 고른다',
+        recency: j.recency === 'recent' ? '기간의 마지막 1/4 성적을 절반 비중으로 더 본다' : '기간 성적을 고르게 본다',
+        stable: j.stable === 'yes' ? '기간 마지막 1/4 성적이 기간 전체보다 나빠진(꺾인) 기법은 뺀다' : '최근에 꺾였는지는 따지지 않는다',
+        memory: j.memory === 'yes' ? `자기가 최근 ${MEMORY_DAYS}일 실제로 써서 손해 본 기법은 고르지 않는다` : '자기 실제 거래 결과는 고를 때 따지지 않는다',
+        liq: j.liq === 'big' ? '24시간 거래대금 100억 원 이상 종목만 산다' : j.liq === 'small' ? '24시간 거래대금 50억 원 미만 종목만 산다' : '거래대금 크기는 가리지 않는다 (최소 5억 원은 모든 기법 공통)',
+        pumped: j.pumped === 'avoid' ? `최근 24시간 ${PUMP_LIMIT * 100}% 넘게 오른 종목은 사지 않는다` : '최근 급등 여부는 따지지 않는다',
+        hours: j.hours === 'day' ? '한국 시간 09~21시 봉 마감에만 산다' : j.hours === 'night' ? '한국 시간 21~09시 봉 마감에만 산다' : '시간대 상관없이 산다',
+        btcTrend: j.btcTrend === 'notDown' ? `BTC가 최근 24시간 ${Math.abs(BTC_DROP) * 100}% 넘게 떨어졌으면 사지 않는다` : 'BTC 단기 흐름은 따지지 않는다',
+        confirm: j.confirm === 'yes' ? `같은 종목에 다른 매수 신호도 최근 ${CONFIRM_BARS}시간 안에 떠야 산다` : '신호 하나로 산다',
+        slots: `동시에 최대 ${j.slots}종목, 한 종목에 계좌의 1/${j.slots}까지`,
+        pause: j.pause === 'yes' ? `계좌가 최고점 대비 ${Math.abs(PAUSE_DD) * 100}% 넘게 빠져 있으면 새로 사지 않는다` : '계좌가 빠져도 계속 산다',
       },
     },
     rules: {
       timeframe: '1시간봉 (매시 정각 마감 직후 판정)',
       tradingStart: { date: start, utc: kstStartKey(start) },
-      capital: CAPITAL, maxHoldings: SLOTS, perPosition: `매수 직전 계좌 평가액의 1/${SLOTS} (현금이 모자라면 남은 현금)`, minOrder: MIN_ORDER,
+      capital: CAPITAL, maxHoldings: j.slots, perPosition: `매수 직전 계좌 평가액의 1/${j.slots} (현금이 모자라면 남은 현금)`, minOrder: MIN_ORDER,
       entry: '고른 기법의 매수 신호가 마감된 1시간봉에서 뜨면 그 순간 업비트 현재가 + 슬리피지로 매수 (이미 보유 중이거나 이번 시각에 판 종목은 제외)',
       costs: '수수료 0.05%(매수·매도 각각) + 거래대금별 슬리피지 0.1~0.5%(매수·매도 각각)',
       selection: `${GEN_DAYS}일마다 실시간 거래 ${SELECT_MIN_TRADES}건 이상 투자자 중 계좌 수익률 하위 절반 탈락`,

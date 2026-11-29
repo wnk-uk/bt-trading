@@ -3,10 +3,10 @@ import { openDb } from './db.mts';
 import { loadUniverse1h } from './universe1h.mts';
 import { currentHour, hourKey } from './candles1h.mts';
 import { COST, exitSignal, slipFor } from './strategy.mts';
-import { ctxOf } from './signals.mts';
+import { ctxOf, SIGNALS } from './signals.mts';
 import { tickers } from './upbit.mts';
 import {
-  CAPITAL, SLOTS, MIN_ORDER, TPSL_MAX_HOURS, choose, detector, getLeagueStart, loadInvestors, loadTechniqueStats, prefixer, signalArray,
+  CAPITAL, MIN_ORDER, TPSL_MAX_HOURS, choose, LIQ_BIG, LIQ_SMALL, PUMP_LIMIT, BTC_DROP, PAUSE_DD, MEMORY_DAYS, CONFIRM_BARS, detector, getLeagueStart, loadInvestors, loadTechniqueStats, prefixer, signalArray,
   type Account, type AcctTrade, type InvestorExit, type Pick,
 } from './investors.mts';
 
@@ -114,10 +114,15 @@ export async function hourClose(path?: string): Promise<CloseLog> {
     const lastPick = new Map((db.prepare('SELECT p.investor_id, p.date, p.techs FROM league_picks p JOIN (SELECT investor_id, MAX(date) d FROM league_picks GROUP BY investor_id) m ON m.investor_id = p.investor_id AND m.d = p.date').all() as { investor_id: number; date: string; techs: string }[]).map((r) => [r.investor_id, r]));
     const byKey = new Map(stats.map((st, k) => [st.key, k]));
     const fresh = new Set<number>();
+    // memory 판단: 자기가 최근 MEMORY_DAYS일 실제로 써서 손해 본(실현 손익 합 < 0) 기법
+    const since = new Date(Date.now() - MEMORY_DAYS * 86_400_000).toISOString();
+    const lost = new Map<number, Set<string>>();
+    for (const r of db.prepare('SELECT investor_id, tech, SUM(value - stake) pnl FROM league_trades WHERE exit_at >= ? GROUP BY investor_id, tech').all(since) as { investor_id: number; tech: string; pnl: number }[])
+      if (r.pnl < 0) (lost.get(r.investor_id) ?? lost.set(r.investor_id, new Set()).get(r.investor_id)!).add(r.tech);
     for (const inv of invs) {
       const prev = lastPick.get(inv.id);
       const due = !prev || (Date.parse(tradeDate) - Date.parse(prev.date)) / 86_400_000 >= inv.judgment.every;
-      const ch = due ? choose(inv.judgment, stats, perf, tradeDate)
+      const ch = due ? choose(inv.judgment, stats, perf, tradeDate, lost.get(inv.id))
         : (JSON.parse(prev!.techs) as string[]).map((k) => byKey.get(k)).filter((k): k is number => k != null).map((k) => ({ k, n: stats[k].n, win: stats[k].win ?? 0, mean: stats[k].mean ?? 0 }));
       if (due) fresh.add(inv.id);
       const pick: Pick = { from: due ? tradeDate : prev!.date, techs: ch.map((c) => ({ key: stats[c.k].key, tech: stats[c.k].tech, n: c.n, win: c.win, mean: c.mean })) };
@@ -157,8 +162,21 @@ export async function hourClose(path?: string): Promise<CloseLog> {
       (soldToday.get(t.investor_id) ?? soldToday.set(t.investor_id, new Set()).get(t.investor_id)!).add(t.market);
       log.sells++;
     }
-    // 4) 매수: 투자자별 현금·평가액으로
+    // 4) 매수: 투자자별 현금·평가액 + 판단 방식의 매수 조건(종목·시점·돈 관리)
     const all = db.prepare('SELECT * FROM league_trades').all() as LiveTrade[];
+    const kstHour = new Date(Date.parse(tradeDate) + 9 * 3_600_000).getUTCHours();
+    const ret24 = (s: { bars: { close: number }[] }) => { const n = s.bars.length; return n > 24 ? s.bars[n - 1].close / s.bars[n - 25].close - 1 : 0; };
+    const btc = byMarket.get('KRW-BTC'), btc24 = btc ? ret24(btc) : 0;
+    const peak = new Map((db.prepare('SELECT investor_id, MAX(equity) m FROM league_equity GROUP BY investor_id').all() as { investor_id: number; m: number }[]).map((r) => [r.investor_id, Math.max(CAPITAL, r.m)]));
+    const recentSignals = new Map<string, Set<string>>(); // 종목 → 최근 CONFIRM_BARS봉 안에 뜬 신호들
+    const confirmed = (m: string, main: string) => {
+      if (!recentSignals.has(m)) {
+        const s = byMarket.get(m)!, { det } = ctx(m), n = s.bars.length, hit = new Set<string>();
+        for (const sg of SIGNALS) { const a = det(sg.key); for (let i = Math.max(0, n - CONFIRM_BARS); i < n; i++) if (a[i]) { hit.add(sg.key); break; } }
+        recentSignals.set(m, hit);
+      }
+      return [...recentSignals.get(m)!].some((k) => k !== main);
+    };
     const ins = db.prepare(`INSERT INTO league_trades (investor_id, market, tech, exit, signal_date, entry_bar, entry_at, base_price, entry_price, qty, stake, tp_px, sl_px, slip)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
     const savePick = db.prepare('INSERT OR REPLACE INTO league_picks (date, investor_id, techs) VALUES (?, ?, ?)');
@@ -169,13 +187,22 @@ export async function hourClose(path?: string): Promise<CloseLog> {
       let cash = CAPITAL - mine.reduce((a, t) => a + t.stake, 0) + mine.reduce((a, t) => a + (t.value ?? 0), 0);
       const equity = cash + held.reduce((a, t) => a + t.qty * (price.get(t.market) ?? t.base_price), 0);
       const holding = new Set(held.map((t) => t.market)), sold = soldToday.get(inv.id) ?? new Set();
-      let slots = SLOTS - held.length;
+      const j = inv.judgment;
+      if (j.hours === 'day' && !(kstHour >= 9 && kstHour < 21)) continue;
+      if (j.hours === 'night' && kstHour >= 9 && kstHour < 21) continue;
+      if (j.btcTrend === 'notDown' && btc24 <= BTC_DROP) continue;
+      if (j.pause === 'yes' && equity / (peak.get(inv.id) ?? CAPITAL) - 1 <= PAUSE_DD) continue;
+      let slots = j.slots - held.length;
       for (const c of cands.get(inv.id)!) {
         if (slots <= 0) break;
         if (holding.has(c.market) || sold.has(c.market)) continue;
+        if (j.liq === 'big' && c.adv < LIQ_BIG) continue;
+        if (j.liq === 'small' && c.adv >= LIQ_SMALL) continue;
+        if (j.pumped === 'avoid' && ret24(byMarket.get(c.market)!) > PUMP_LIMIT) continue;
+        if (j.confirm === 'yes' && !confirmed(c.market, c.tech.split('|')[0])) continue;
         const p = price.get(c.market);
         if (p == null) continue;
-        const stake = Math.min(cash, equity / SLOTS);
+        const stake = Math.min(cash, equity / j.slots);
         if (stake < MIN_ORDER) break;
         const slip = slipFor(c.adv), fill = p * (1 + slip);
         const tp = c.exit.kind === 'tpsl' ? p * (1 + c.exit.tp) : null, sl = c.exit.kind === 'tpsl' ? p * (1 - c.exit.sl) : null;
