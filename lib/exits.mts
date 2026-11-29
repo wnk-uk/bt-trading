@@ -4,7 +4,8 @@ import { accumSignal, ACCUM_FIXED, BREAKOUT_WAIT, type AccumParams } from './acc
 
 // 승률 개선 2차 (2026-11-28): 진입 신호와 청산 방식을 분리해 조합 실험.
 // 익절·손절은 장중(고가·저가) 체결 = 실시간 감시(업비트 웹소켓)로 실제 가능한 방식에 맞춤.
-//   같은 날 익절·손절 모두 닿으면 손절 우선(보수적). 시가가 손절가 아래면 시가 체결(갭). 모든 체결에 슬리피지·수수료.
+//   시가가 이미 손절가 아래면 시가 손절, 익절가 위면 시가 익절(갭 — 장 시작 순간 체결, 2026-11-29).
+//   그 외 같은 날 익절·손절 모두 닿으면 손절 우선(보수적). 모든 체결에 슬리피지·수수료.
 
 export type BreakoutSetup = { idx: number; top: number; low: number };
 
@@ -56,13 +57,16 @@ export const tpslPrices = (entryOpen: number, x: TpSl) => ({ tpPx: entryOpen * (
 
 /**
  * 보유 중 j번째 봉 판정 (ent = 진입 봉). 손절·익절이면 체결가(슬리피지 반영), 보유 기간 초과면 'time'(다음 봉 시가 청산), 아니면 null.
- * 같은 봉에서 둘 다 닿으면 손절 우선. 진입 봉 이후 시가가 이미 넘어가 있으면(갭) 시가 체결. slip = 그 포지션의 편도 슬리피지.
+ * 진입 봉 이후 시가가 이미 손절가 아래·익절가 위면(갭) 시가 체결, 그 외 같은 봉에서 둘 다 닿으면 손절 우선. slip = 그 포지션의 편도 슬리피지.
  */
 export function tpslCheck(bars: Bar[], ent: number, j: number, x: TpSl, slip: number): { px: number; kind: 'tp' | 'sl' } | 'time' | null {
   const { tpPx, slPx } = tpslPrices(bars[ent].open, x);
   const b = bars[j], gap = j > ent; // 진입일은 시가에 샀으므로 시가 갭 없음
-  if (b.low <= slPx) return { kind: 'sl', px: sellFill(gap ? Math.min(b.open, slPx) : slPx, slip) };
-  if (b.high >= tpPx) return { kind: 'tp', px: sellFill(gap ? Math.max(b.open, tpPx) : tpPx, slip) };
+  // 갭: 시가에서 이미 한쪽을 넘었으면 장중 고가·저가보다 먼저 체결된다
+  if (gap && b.open <= slPx) return { kind: 'sl', px: sellFill(b.open, slip) };
+  if (gap && b.open >= tpPx) return { kind: 'tp', px: sellFill(b.open, slip) };
+  if (b.low <= slPx) return { kind: 'sl', px: sellFill(slPx, slip) };
+  if (b.high >= tpPx) return { kind: 'tp', px: sellFill(tpPx, slip) };
   if ((Date.parse(b.date) - Date.parse(bars[ent].date)) / 86_400_000 >= x.maxDays) return 'time';
   return null;
 }

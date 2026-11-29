@@ -177,8 +177,8 @@ export function explainTrade(how: How, s: Series, btc: Series, t: TradeRef): Exp
     if (hit && hit !== 'time') {
       const bb = bars[xi], gap = xi > ent;
       const raw = hit.kind === 'sl' ? (gap ? Math.min(bb.open, slPx) : slPx) : gap ? Math.max(bb.open, tpPx) : tpPx;
-      // 시가가 이미 손절가 아래(갭)면 순서가 분명하므로 "둘 다 닿음 → 손절 간주"가 아니다
-      const both = bb.low <= slPx && bb.high >= tpPx && !(gap && bb.open <= slPx);
+      // 시가가 이미 손절가 아래·익절가 위(갭)면 순서가 분명하므로 "둘 다 닿음 → 손절 간주"가 아니다
+      const both = bb.low <= slPx && bb.high >= tpPx && !(gap && (bb.open <= slPx || bb.open >= tpPx));
       const note = both ? ' (같은 날 익절선도 닿음 → 손절 간주)' : gap && raw === bb.open ? ` (갭으로 시가 ${krw(raw)} 체결)` : '';
       exitLine = hit.kind === 'tp' ? `익절선 ${krw(tpPx)} (+${pct(x.tp)}) 도달 → 익절${note}` : `손절선 ${krw(slPx)} (−${pct(x.sl)}) 도달 → 손절${note}`;
       tag = hit.kind;
