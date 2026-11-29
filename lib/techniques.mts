@@ -134,16 +134,20 @@ export const TECHNIQUES: Technique[] = [
 ];
 
 // 요청마다 전 종목 재계산은 무거우므로, 데이터 기준일이 바뀔 때까지 결과를 메모리에 보관한다.
-let cache: { asOf: string; u: ReturnType<typeof loadUniverse>; trades: Map<string, (Trade & { excess?: number })[]>; names: Map<string, string> } | null = null;
+// 키에 MAX(rowid)도 넣는다: 수집(collect)은 종목별로 커밋하므로, 수집 도중 요청이 오면 기준일만으로는
+// 일부 종목만 갱신된 데이터가 하루 종일 캐시에 남는다.
+let cache: { asOf: string; version: string; u: ReturnType<typeof loadUniverse>; trades: Map<string, (Trade & { excess?: number })[]>; names: Map<string, string> } | null = null;
 
 function ensure() {
   const db = openDb();
   let asOf: string;
   try {
-    asOf = (db.prepare('SELECT MAX(date) AS d FROM candles').get() as { d: string }).d;
-    if (!cache || cache.asOf !== asOf) {
+    const r = db.prepare('SELECT MAX(date) AS d, MAX(rowid) AS v FROM candles').get() as { d: string; v: number | null };
+    asOf = r.d;
+    const version = `${r.d}|${r.v}`;
+    if (!cache || cache.version !== version) {
       const names = new Map((db.prepare('SELECT market, korean_name FROM markets').all() as { market: string; korean_name: string }[]).map((r) => [r.market, r.korean_name]));
-      cache = { asOf, u: loadUniverse(), trades: new Map(), names };
+      cache = { asOf, version, u: loadUniverse(), trades: new Map(), names };
     }
   } finally {
     db.close();

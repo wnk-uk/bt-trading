@@ -52,6 +52,9 @@ export function rollingStd(values: number[], n: number): (number | null)[] {
   });
 }
 
+/** 오르내림이 모두 0(가격 변동 없음)이면 중립 50 — 100(과매수)으로 읽히지 않게. */
+const rsiOf = (g: number, l: number) => (l === 0 ? (g === 0 ? 50 : 100) : 100 - 100 / (1 + g / l));
+
 /** RSI (Wilder). 처음 n개 변화의 평균으로 시작. */
 export function rsi(closes: number[], n = 14): (number | null)[] {
   const out: (number | null)[] = [null];
@@ -61,10 +64,10 @@ export function rsi(closes: number[], n = 14): (number | null)[] {
     const up = Math.max(d, 0), dn = Math.max(-d, 0);
     if (i <= n) {
       g += up / n; l += dn / n;
-      out.push(i === n ? (l === 0 ? 100 : 100 - 100 / (1 + g / l)) : null);
+      out.push(i === n ? rsiOf(g, l) : null);
     } else {
       g = (g * (n - 1) + up) / n; l = (l * (n - 1) + dn) / n;
-      out.push(l === 0 ? 100 : 100 - 100 / (1 + g / l));
+      out.push(rsiOf(g, l));
     }
   }
   return out;

@@ -65,7 +65,7 @@ export function runPaper(path: string = DB_PATH): PaperRunLog {
     const bars = (m: string) => barsCache.get(m) ?? barsCache.set(m, getBars(db, m)).get(m)!;
     const log: PaperRunLog = { asOf, filledEntries: 0, filledExits: 0, newEntries: 0, newExits: 0, skipped: false };
 
-    db.exec('BEGIN');
+    db.exec('BEGIN IMMEDIATE'); // 읽은 뒤 쓰기로 올리면 watch.mts 쓰기와 겹칠 때 대기 없이 SQLITE_BUSY가 난다
     const caps = getMarketCaps(db);
     // 신호 시점 유동성(20일 평균 거래대금)·시총 → 슬리피지·투입액
     const sizing = (market: string, adv: number | null) => {
@@ -181,8 +181,9 @@ export function getPaperState(): PaperState {
   try {
     const rows = db.prepare('SELECT * FROM paper_trades ORDER BY signal_date DESC, market').all() as PaperRow[];
     const asOf = (db.prepare('SELECT MAX(date) AS d FROM candles').get() as { d: string }).d;
+    // 종목별 마지막 종가 (기준일 봉이 없는 거래중단·폐지 종목도 마지막 값으로 평가 — 거래 상세 화면과 같은 기준)
     const lastClose = new Map(
-      (db.prepare('SELECT market, close FROM candles WHERE date = ?').all(asOf) as { market: string; close: number }[]).map((r) => [r.market, r.close]),
+      (db.prepare('SELECT c.market, c.close FROM candles c JOIN (SELECT market, MAX(date) AS d FROM candles GROUP BY market) m ON c.market = m.market AND c.date = m.d').all() as { market: string; close: number }[]).map((r) => [r.market, r.close]),
     );
     const perVariant = (key: string, legacy: boolean) =>
       Object.fromEntries(PAPER_VARIANTS.map((v) => [v, meta(db, `${key}:${v}`) ?? (legacy && (v === 'regime' || v === 'noregime') ? meta(db, key) : undefined) ?? null])) as Record<PaperVariant, string | null>;

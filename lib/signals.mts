@@ -554,11 +554,12 @@ function outcomeAt(x: Ctx, i: number): Outcome | null {
 
 type Study = { asOf: string; byKey: Map<string, Outcome[]>; baseline: Outcome[]; ctx: Map<string, Ctx> };
 let cache: Study | null = null;
+let cacheU: unknown = null; // 이 결과를 만든 universe — getUniverse()가 데이터를 다시 읽으면 객체가 바뀐다
 
-/** 전 종목 × 전 신호의 결과 (기준일이 바뀔 때까지 메모리에 보관). */
+/** 전 종목 × 전 신호의 결과 (전 종목 데이터가 바뀔 때까지 메모리에 보관). */
 export function getSignalStudy(): Study {
   const { u, asOf } = getUniverse();
-  if (cache && cache.asOf === asOf) return cache;
+  if (cache && cacheU === u) return cache;
   const byKey = new Map(SIGNALS.map((sg) => [sg.key, [] as Outcome[]]));
   const baseline: Outcome[] = [];
   const ctx = new Map<string, Ctx>();
@@ -582,6 +583,7 @@ export function getSignalStudy(): Study {
   }
   for (const a of byKey.values()) a.sort((p, q) => q.date.localeCompare(p.date) || p.market.localeCompare(q.market));
   cache = { asOf, byKey, baseline, ctx };
+  cacheU = u;
   return cache;
 }
 

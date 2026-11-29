@@ -8,9 +8,16 @@ async function get<T>(path: string): Promise<T> {
     const wait = last + MIN_INTERVAL_MS - Date.now();
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     last = Date.now();
-    const res = await fetch(BASE + path, { headers: { accept: 'application/json' } });
+    let res: Response;
+    try {
+      res = await fetch(BASE + path, { headers: { accept: 'application/json' } });
+    } catch (e) {
+      // 일시적 네트워크 오류: 매일 수집 전체가 멈추지 않도록 재시도
+      if (attempt < 5) { await new Promise((r) => setTimeout(r, 1000 * (attempt + 1))); continue; }
+      throw e;
+    }
     if (res.ok) return (await res.json()) as T;
-    if (res.status === 429 && attempt < 5) {
+    if ((res.status === 429 || res.status >= 500) && attempt < 5) {
       await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
       continue;
     }

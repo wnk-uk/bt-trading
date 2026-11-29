@@ -32,7 +32,8 @@ function match(coins: Coin[], market: string, englishName: string): Coin | null 
   for (const sym of [base, base.replace(/\d+$/, '')]) {
     const c = coins.filter((x) => x.symbol.toLowerCase() === sym && x.market_cap);
     const n = norm(englishName);
-    const byName = c.find((x) => norm(x.name) === n || norm(x.name).includes(n) || n.includes(norm(x.name)));
+    // 정규화 후 빈 이름('' 은 어떤 문자열에도 포함됨)이면 이름 매칭을 하지 않는다
+    const byName = n === '' ? undefined : c.find((x) => { const cn = norm(x.name); return cn !== '' && (cn === n || cn.includes(n) || n.includes(cn)); });
     if (byName) return byName;
     if (sym === base && c.length === 1) return c[0];
   }
