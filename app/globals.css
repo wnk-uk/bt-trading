@@ -1,28 +1,119 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* 다크 모드 = 시스템 설정을 따름 */
+@custom-variant dark (@media (prefers-color-scheme: dark));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  /* 매매 의미 색: 수익 / 손실 / 정보(실시간·보유) / 경고(가설) */
+  --color-up: var(--up);
+  --color-up-soft: var(--up-soft);
+  --color-down: var(--down);
+  --color-down-soft: var(--down-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --radius: 0.625rem;
+  --background: oklch(0.975 0.002 260);
+  --foreground: oklch(0.18 0.01 260);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.18 0.01 260);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.18 0.01 260);
+  --primary: oklch(0.25 0.02 260);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.955 0.004 260);
+  --secondary-foreground: oklch(0.25 0.02 260);
+  --muted: oklch(0.955 0.004 260);
+  --muted-foreground: oklch(0.46 0.015 260);
+  --accent: oklch(0.945 0.006 260);
+  --accent-foreground: oklch(0.25 0.02 260);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.9 0.006 260);
+  --input: oklch(0.9 0.006 260);
+  --ring: oklch(0.6 0.02 260);
+  --up: oklch(0.55 0.15 155);
+  --up-soft: oklch(0.55 0.15 155 / 12%);
+  --down: oklch(0.56 0.21 22);
+  --down-soft: oklch(0.56 0.21 22 / 11%);
+  --info: oklch(0.52 0.15 245);
+  --info-soft: oklch(0.52 0.15 245 / 11%);
+  --warn: oklch(0.55 0.13 70);
+  --warn-soft: oklch(0.7 0.15 75 / 16%);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: oklch(0.16 0.006 260);
+    --foreground: oklch(0.96 0.003 260);
+    --card: oklch(0.205 0.008 260);
+    --card-foreground: oklch(0.96 0.003 260);
+    --popover: oklch(0.22 0.008 260);
+    --popover-foreground: oklch(0.96 0.003 260);
+    --primary: oklch(0.93 0.005 260);
+    --primary-foreground: oklch(0.2 0.01 260);
+    --secondary: oklch(0.27 0.01 260);
+    --secondary-foreground: oklch(0.96 0.003 260);
+    --muted: oklch(0.26 0.01 260);
+    --muted-foreground: oklch(0.76 0.012 260);
+    --accent: oklch(0.28 0.012 260);
+    --accent-foreground: oklch(0.96 0.003 260);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 12%);
+    --input: oklch(1 0 0 / 16%);
+    --ring: oklch(0.6 0.02 260);
+    --up: oklch(0.78 0.16 155);
+    --up-soft: oklch(0.78 0.16 155 / 14%);
+    --down: oklch(0.72 0.18 20);
+    --down-soft: oklch(0.72 0.18 20 / 14%);
+    --info: oklch(0.76 0.12 240);
+    --info-soft: oklch(0.76 0.12 240 / 14%);
+    --warn: oklch(0.82 0.14 80);
+    --warn-soft: oklch(0.82 0.14 80 / 14%);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    font-size: 15px;
+    scrollbar-color: color-mix(in oklch, var(--muted-foreground) 45%, transparent) transparent;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  }
 }
 
 /* 숫자 정렬을 위한 tabular figures */

@@ -18,20 +18,20 @@ const TONE: Record<Tone, string> = { setup: "#a855f7", signal: "#0ea5e9", entry:
 
 function Checks({ title, date, checks }: { title: string; date: string | null; checks: Check[] }) {
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950">
+    <div className="rounded-xl border bg-card p-4 shadow-sm">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="font-semibold">{title}</span>
-        {date && <span className="tabular text-xs text-zinc-500">{date} 종가 기준</span>}
+        {date && <span className="tabular text-xs text-muted-foreground">{date} 종가 기준</span>}
       </div>
       {checks.length > 0 && (
         <table className="tabular mt-2 w-full text-sm">
           <tbody>
             {checks.map((c) => (
-              <tr key={c.label} className="border-t border-zinc-100 align-top dark:border-zinc-900">
-                <td className="w-6 py-1.5">{c.pass == null ? <span className="text-zinc-400">·</span> : c.pass ? <span className="text-emerald-600">✓</span> : <span className="text-rose-600">✗</span>}</td>
-                <td className="py-1.5 pr-3 whitespace-nowrap text-zinc-500">{c.label}</td>
+              <tr key={c.label} className="border-t border-border/60 align-top ">
+                <td className="w-6 py-1.5">{c.pass == null ? <span className="text-muted-foreground">·</span> : c.pass ? <span className="text-up">✓</span> : <span className="text-down">✗</span>}</td>
+                <td className="py-1.5 pr-3 whitespace-nowrap text-muted-foreground">{c.label}</td>
                 <td className="py-1.5 pr-3">{c.value}</td>
-                <td className="py-1.5 text-xs text-zinc-500">{c.rule}</td>
+                <td className="py-1.5 text-xs text-muted-foreground">{c.rule}</td>
               </tr>
             ))}
           </tbody>
@@ -43,8 +43,8 @@ function Checks({ title, date, checks }: { title: string; date: string | null; c
 
 function Row({ label, value, cls = "", hint }: { label: string; value: React.ReactNode; cls?: string; hint?: string }) {
   return (
-    <tr className="border-t border-zinc-100 first:border-0 dark:border-zinc-900">
-      <td className="py-1.5 pr-4 text-zinc-500">{label}{hint && <div className="text-xs text-zinc-400">{hint}</div>}</td>
+    <tr className="border-t border-border/60 first:border-0 ">
+      <td className="py-1.5 pr-4 text-muted-foreground">{label}{hint && <div className="text-xs text-muted-foreground">{hint}</div>}</td>
       <td className={`py-1.5 text-right whitespace-nowrap ${cls}`}>{value}</td>
     </tr>
   );
@@ -117,7 +117,7 @@ export default async function TradePage({ searchParams }: PageProps<"/trade">) {
 
   const timeline: { date: string; text: React.ReactNode }[] = [];
   if (ex.setup) timeline.push({ date: ex.setup.date, text: "매집 셋업 — 횡보 중 거래량 급증 (아래 진입 이유 ①)" });
-  timeline.push({ date: signalDate, text: <>진입 신호 (종가 기준){live && <span className="text-zinc-400"> · 실제 기록 {live.row.recorded_at.slice(0, 16).replace("T", " ")} UTC</span>}</> });
+  timeline.push({ date: signalDate, text: <>진입 신호 (종가 기준){live && <span className="text-muted-foreground"> · 실제 기록 {live.row.recorded_at.slice(0, 16).replace("T", " ")} UTC</span>}</> });
   if (entryDate) timeline.push({ date: entryDate, text: `매수 — 시가 ${krw(entryPrice! / (1 + slip))}원에 체결 (슬리피지 반영 ${krw(entryPrice!)}원)` });
   if (live?.watch) timeline.push({ date: live.watch.trade_at.slice(0, 10), text: `실시간 감시: ${live.watch.kind === "tp" ? "익절가" : "손절가"}에 먼저 닿음 — 체결가 ${krw(live.watch.price)}원 (${live.watch.trade_at.slice(11, 16)} UTC)` });
   if (ex.exit.date && ex.exit.date !== exitDate) timeline.push({ date: ex.exit.date, text: `청산 신호 — ${ex.exit.title}` });
@@ -126,35 +126,35 @@ export default async function TradePage({ searchParams }: PageProps<"/trade">) {
 
   return (
     <div className="space-y-6">
-      <div className="text-sm text-zinc-500">
+      <div className="text-sm text-muted-foreground">
         <Link href={backHref} className="hover:underline">{live ? "매매 히스토리 · 실시간" : `매매 히스토리 · ${t.name.split(" (")[0]}`}</Link> / 거래 상세
       </div>
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="text-xs text-zinc-400">
+          <div className="text-xs text-muted-foreground">
             {live ? <>실시간 가상매매 #{live.row.id} · {PAPER_LABEL[live.row.variant]}</> : <>과거 가상매매 · {t.name} ({STATUS_LABEL[t.status]})</>}
           </div>
           <h1 className="text-2xl font-bold tracking-tight">
-            <Link href={`/coin/${market}`} className="hover:underline">{names.get(market) ?? market}</Link>{" "}
-            <span className="text-base font-normal text-zinc-500">{market.replace("KRW-", "")}</span>
+            <Link href={`/history?m=${encodeURIComponent(market)}`} className="hover:underline" title="이 종목의 매매 히스토리">{names.get(market) ?? market}</Link>{" "}
+            <span className="text-base font-normal text-muted-foreground">{market.replace("KRW-", "")}</span>
           </h1>
-          <p className="mt-1 text-sm"><span className="text-zinc-500">진입 · </span>{ex.flow.entry || "—"}</p>
-          <p className="text-sm"><span className="text-zinc-500">청산 · </span>{ex.flow.exit}</p>
-          <p className="text-sm"><span className="text-zinc-500">투입 이유 · </span>{ex.summary || "—"}</p>
+          <p className="mt-1 text-sm"><span className="text-muted-foreground">진입 · </span>{ex.flow.entry || "—"}</p>
+          <p className="text-sm"><span className="text-muted-foreground">청산 · </span>{ex.flow.exit}</p>
+          <p className="text-sm"><span className="text-muted-foreground">투입 이유 · </span>{ex.summary || "—"}</p>
         </div>
         <div className="text-right">
-          <div className="text-xs text-zinc-500">{status}{!closed && entryDate && " · 지금 판다고 가정"} · 비용 차감</div>
+          <div className="text-xs text-muted-foreground">{status}{!closed && entryDate && " · 지금 판다고 가정"} · 비용 차감</div>
           <div className={`tabular text-3xl font-semibold ${retClass(ret)}`}>{signedPct(ret, 2)}</div>
-          <div className="tabular text-xs text-zinc-500">
+          <div className="tabular text-xs text-muted-foreground">
             {heldDays != null && `${heldDays}일 보유 · `}같은 기간 BTC <span className={retClass(btcRet)}>{signedPct(btcRet, 1)}</span>
           </div>
         </div>
       </div>
 
-      <section className="rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950">
+      <section className="rounded-xl border bg-card p-3 shadow-sm">
         <CandleChart bars={bars} sma20={s.sma20.slice(from, to + 1)} sma50={s.sma50.slice(from, to + 1)} marks={marks} levels={levels} />
-        <div className="mt-1 flex flex-wrap gap-4 px-1 text-xs text-zinc-500">
+        <div className="mt-1 flex flex-wrap gap-4 px-1 text-xs text-muted-foreground">
           <span><span className="text-amber-500">━</span> 20일선</span>
           <span><span className="text-indigo-500">━</span> 50일선</span>
           {ex.marks.map((m) => <span key={m.label}><span style={{ color: TONE[m.tone] }}>│</span> {m.label} {m.date}</span>)}
@@ -172,7 +172,7 @@ export default async function TradePage({ searchParams }: PageProps<"/trade">) {
 
         <div className="space-y-4">
           <h2 className="text-lg font-semibold">체결 · 비용 · 수익률</h2>
-          <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950">
+          <div className="rounded-xl border bg-card p-4 shadow-sm">
             <table className="tabular w-full text-sm">
               <tbody>
                 <Row label="매수 기준가" hint={entryDate ? `${entryDate} 시가` : "다음 날 시가"} value={entryPrice ? `${krw(entryPrice / (1 + slip))}원` : "—"} />
@@ -180,9 +180,9 @@ export default async function TradePage({ searchParams }: PageProps<"/trade">) {
                 <Row label="매도 기준가" hint={closed ? exitDate! : `현재 종가 (${asOf})`} value={exitPrice ? `${krw(exitPrice / (1 - slip))}원` : "—"} />
                 <Row label={`매도 체결가 (−슬리피지 ${(slip * 100).toFixed(1)}%)`} value={exitPrice && entryPrice ? `${krw(exitPrice)}원` : "—"} />
                 <Row label="비용 전 수익률" hint="기준가 그대로 사고팔았다면" value={signedPct(gross, 2)} cls={retClass(gross)} />
-                <Row label="비용" hint={`수수료 ${COST.fee * 100}% × 2 + 슬리피지 ${(slip * 100).toFixed(1)}% × 2`} value={signedPct(ret != null && gross != null ? ret - gross : null, 2)} cls="text-zinc-500" />
+                <Row label="비용" hint={`수수료 ${COST.fee * 100}% × 2 + 슬리피지 ${(slip * 100).toFixed(1)}% × 2`} value={signedPct(ret != null && gross != null ? ret - gross : null, 2)} cls="text-muted-foreground" />
                 <Row label="순수익률" value={signedPct(ret, 2)} cls={`font-semibold ${retClass(ret)}`} />
-                <Row label="슬리피지 근거" hint={`신호일 20일 평균 거래대금 ${adv != null ? eok(adv) : "—"}`} value={`편도 ${(slip * 100).toFixed(1)}%`} cls="text-zinc-500" />
+                <Row label="슬리피지 근거" hint={`신호일 20일 평균 거래대금 ${adv != null ? eok(adv) : "—"}`} value={`편도 ${(slip * 100).toFixed(1)}%`} cls="text-muted-foreground" />
                 <Row
                   label="투입액"
                   hint={`${krw(BASE_STAKE)}원 × ${advTier(adv).label} ${advTier(adv).w * 100}%${mcap !== undefined ? ` × ${capTier(mcap)!.label}${mcap ? ` (${eok(mcap)})` : ""} ${capTier(mcap)!.w * 100}%` : " (과거: 시총 반영 안 함)"}`}
@@ -196,10 +196,10 @@ export default async function TradePage({ searchParams }: PageProps<"/trade">) {
           </div>
 
           <h2 className="pt-2 text-lg font-semibold">경과</h2>
-          <ol className="space-y-2 rounded-xl border border-zinc-200 bg-white p-4 text-sm dark:border-zinc-800 dark:bg-zinc-950">
+          <ol className="space-y-2 rounded-xl border border-border bg-card p-4 text-sm">
             {timeline.map((e, k) => (
               <li key={k} className="flex gap-3">
-                <span className="tabular shrink-0 text-zinc-500">{e.date}</span>
+                <span className="tabular shrink-0 text-muted-foreground">{e.date}</span>
                 <span>{e.text}</span>
               </li>
             ))}
@@ -207,7 +207,7 @@ export default async function TradePage({ searchParams }: PageProps<"/trade">) {
         </div>
       </div>
 
-      <p className="text-xs text-zinc-500">
+      <p className="text-xs text-muted-foreground">
         진입·청산 이유의 수치는 가상매매가 쓰는 같은 규칙 코드로 다시 계산한 값입니다. 하루 = UTC 00:00(한국 09:00) 기준 일봉.
         {!live && " 과거 가상매매는 생존종목 기준이고, 실제로는 자금 한도 때문에 모든 거래를 동시에 할 수 없습니다."}
       </p>

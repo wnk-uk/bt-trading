@@ -1,7 +1,7 @@
 import { getPaperState, PAPER_LABEL } from './paper.mts';
 import { getTechniqueTrades, getUniverse, PAPER_TECHNIQUE, TECHNIQUES } from './techniques.mts';
 import { explainTrade, type Explain } from './explain.mts';
-import { netReturn, sellFill } from './strategy.mts';
+import { netReturn, sellFill, type Trade } from './strategy.mts';
 import { stakeFor } from './sizing.mts';
 
 // 매매 히스토리: 실시간 가상매매 기록 + 모든 기법의 과거 가상매매 거래를 한 목록으로.
@@ -94,4 +94,20 @@ export function reasonsFor(rows: HistoryRow[]): { entry: string; flow: Explain['
     const ex = explainTrade(t.how, s, btc, { signalDate: r.signalDate, entryDate: r.entryDate, exitDate: r.exitDate, closed: r.closed });
     return { entry: ex.summary, flow: ex.flow };
   });
+}
+
+/** summarize()용 형태로 (청산 완료만 통계에 들어감). */
+export const asTrades = (rows: HistoryRow[]): Trade[] =>
+  rows
+    .filter((r) => r.closed && r.ret != null)
+    .map((r) => ({
+      market: r.market, signalDate: r.signalDate, entryDate: r.entryDate!, entryPrice: r.entryPrice!, exitDate: r.exitDate!, exitPrice: r.exitPrice!,
+      ret: r.ret!, btcRet: r.btcRet, days: (Date.parse(r.exitDate!) - Date.parse(r.entryDate!)) / 86_400_000, open: false, adv: r.adv, slip: r.slip,
+    }));
+
+/** 투입액 기준 (청산 거래): 총 투입 · 총 손익 · 금액가중 수익률. 동시 보유 자금 한도는 따지지 않음. */
+export function moneyStats(rows: HistoryRow[]) {
+  const c = rows.filter((r) => r.closed && r.pnl != null);
+  const stake = c.reduce((a, r) => a + r.stake, 0), pnl = c.reduce((a, r) => a + r.pnl!, 0);
+  return { n: c.length, stake, pnl, wret: stake > 0 ? pnl / stake : null };
 }
