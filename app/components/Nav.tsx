@@ -16,8 +16,8 @@ const ITEMS: Item[] = [
   ] },
   { href: "/history", label: "매매 히스토리", match: ["/history"] },
   { href: "/stats", label: "통계", match: ["/stats", "/trade"], children: [
-    { href: "/stats", label: "요약", desc: "기법·차트 신호 핵심 수치", match: (p) => p === "/stats" },
-    { href: "/stats/records", label: "기법 검증 기록", desc: "기존 기법 7개의 가상매매 거래", match: (p) => p.startsWith("/stats/records") || p.startsWith("/trade") },
+    { href: "/stats", label: "요약", desc: "투자자 리그 실시간 성적", match: (p) => p === "/stats" },
+    { href: "/stats/records", label: "체결 기록", desc: "모든 투자자의 실시간 체결", match: (p) => p.startsWith("/stats/records") || p.startsWith("/trade") },
   ] },
   { href: "/guide", label: "차트 가이드", match: ["/guide"], children: [
     { href: "/guide", label: "차트 신호", desc: "신호 34개 설명·과거 결과", match: (p) => p.startsWith("/guide") && !p.startsWith("/guide/terms") },

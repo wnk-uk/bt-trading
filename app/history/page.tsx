@@ -4,7 +4,7 @@ import { listRealTrades } from "../../lib/real.mts";
 import { getUniverse } from "../../lib/techniques.mts";
 import { krw } from "../components/ui";
 
-// 매매 히스토리 = 실제 돈으로 체결된 거래만 (2026-11-30 사용자 확정). 가상매매 기록은 통계 → 기법 검증 기록.
+// 매매 히스토리 = 실제 돈으로 체결된 거래만 (2026-11-30 사용자 확정). 가상 투자자 체결은 통계 → 체결 기록.
 const won = (v: number) => `${krw(Math.round(v))}원`;
 const th = "px-3 py-2.5 text-right font-medium";
 const td = "px-3 py-2 text-right";
@@ -23,7 +23,7 @@ export default async function HistoryPage() {
         <h1 className="text-[1.75rem] font-semibold tracking-tight">매매 히스토리</h1>
         <p className="mt-1 max-w-[75ch] text-sm text-muted-foreground">
           실제 돈으로 업비트에서 체결된 거래만 보여줍니다. <Link href="/trading/selected" className="underline">선별한 투자자</Link>를 따라 주문이 나가면 여기에 쌓입니다.
-          가상매매 기록은 <Link href="/stats/records" className="underline">통계 → 기법 검증 기록</Link>에 있습니다.
+          가상 투자자들의 체결은 <Link href="/stats/records" className="underline">통계 → 체결 기록</Link>에 있습니다.
         </p>
       </div>
 
