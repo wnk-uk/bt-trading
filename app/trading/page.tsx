@@ -6,6 +6,7 @@ import {
   type Account, type LeagueRow, type Judgment,
 } from "../../lib/investors.mts";
 import { Chip, krw } from "../components/ui";
+import { getUniverse } from "../../lib/techniques.mts";
 import Term from "../components/Term";
 import { diffClass, pct, pp } from "../guide/fmt";
 
@@ -14,6 +15,8 @@ const th = "px-3 py-2.5 text-right font-medium";
 const td = "px-3 py-2 text-right";
 const thMinor = `${th} hidden lg:table-cell`, tdMinor = `${td} hidden lg:table-cell`;
 const won = (v: number) => `${krw(Math.round(v))}원`;
+/** UTC 봉 키('2026-11-29T15:00Z') → 'KST 11-30 00시'. 일봉 날짜는 그대로. */
+const kstLabel = (k: string) => (k.includes('T') ? `KST ${new Date(Date.parse(k) + 9 * 3_600_000).toISOString().slice(5, 13).replace('T', ' ')}시` : k);
 const METRIC_SHORT: Record<Judgment["metric"], string> = { win: "승률", mean: "거래당 수익", safe: "수익 플러스 중 승률" };
 
 const VIEWS = {
@@ -39,16 +42,19 @@ export default async function TradingPage({ searchParams }: { searchParams: Prom
   const leagueStart = readLeagueStart();
   const startDay = liveStartOf(genBorn, leagueStart);
   const daily = loadDailyRanks();
+  const { names } = getUniverse();
   const liveClosed = active.reduce((s, x) => s + x.live.closed.n, 0);
   const passed = active.filter((x) => x.passed);
   const view: View = sp.v && sp.v in VIEWS ? (sp.v as View) : "ret";
 
+  // 순위는 지금 계좌로 바로 계산 (매일 기록한 순위는 ▲▼ 비교용). 거래가 있는 투자자를 같은 수익률의 거래 없는 투자자보다 앞에.
   const list: { x: LeagueRow; rank: number | null; prev: number | null }[] = (() => {
     const key = view === "ret" ? "rank_ret" : "rank_win";
-    const ranked = active.map((x) => ({ x, rank: daily.today.get(x.inv.id)?.[key] ?? null, prev: daily.prev.get(x.inv.id)?.[key] ?? null }));
-    // 기록이 없으면(첫날) 지금 계산한 값으로
-    const fallback = (a: LeagueRow, b: LeagueRow) => view === "ret" ? b.live.ret - a.live.ret : (b.live.closed.n >= WIN_RANK_MIN ? b.live.closed.win : -1) - (a.live.closed.n >= WIN_RANK_MIN ? a.live.closed.win : -1);
-    return ranked.sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9) || fallback(a.x, b.x) || a.x.inv.id - b.x.inv.id);
+    const ok = (x: LeagueRow) => view === "ret" || x.live.closed.n >= WIN_RANK_MIN;
+    const score = (x: LeagueRow) => (view === "ret" ? x.live.ret : x.live.closed.win);
+    const sorted = [...active].sort((a, b) => Number(ok(b)) - Number(ok(a)) || score(b) - score(a) || b.live.trades.length - a.live.trades.length || a.inv.id - b.inv.id);
+    let r = 0;
+    return sorted.map((x) => ({ x, rank: ok(x) ? ++r : null, prev: daily.today.get(x.inv.id)?.[key] ?? null }));
   })();
 
   const traits: { title: string; groups: { label: string; rows: LeagueRow[] }[] }[] = [
@@ -63,21 +69,21 @@ export default async function TradingPage({ searchParams }: { searchParams: Prom
         <h1 className="text-[1.75rem] font-semibold tracking-tight">투자자 선별 <span className="text-lg font-normal text-muted-foreground">· 가상 투자자 {active.length}명</span></h1>
         <p className="mt-2 max-w-[78ch] text-sm text-muted-foreground">
           투자자에게 정해진 매매 규칙은 없습니다. 각자 <b className="text-foreground">자기만의 판단 방식</b>으로 <Link href="/trading/techniques" className="underline">매매 기법 {CATALOG.length.toLocaleString()}개</Link>의 성적을 보고 좋아 보이는 기법을 골라 <b className="text-foreground">{won(CAPITAL)}</b>으로 투자하고, 주기마다 다시 고릅니다.
-          마음에 드는 투자자를 눌러 선별하면 나중에 실제 돈으로 따라 합니다(<Link href="/trading/selected" className="underline">선별 투자자 관리</Link>). 기준일 {asOf}.
+          마음에 드는 투자자를 눌러 선별하면 나중에 실제 돈으로 따라 합니다(<Link href="/trading/selected" className="underline">선별 투자자 관리</Link>). 데이터 기준 {kstLabel(asOf)} 봉까지.
         </p>
       </div>
 
       <section className="grid gap-3 sm:grid-cols-4">
         <Card label="매매 시작일" value={startDay} sub={<>{generation}세대 · <Link href="/trading/config" className="underline">설정에서 변경</Link></>} />
         <Card label="다음 선발" value={nextSelection(genBorn, leagueStart)} sub={`${GEN_DAYS}일마다 하위 절반 교체`} />
-        <Card label="실시간 끝난 거래" value={`${liveClosed.toLocaleString()}건`} sub={`순위 기록 ${daily.date ?? "아직 없음"}`} />
+        <Card label="실시간 끝난 거래" value={`${liveClosed.toLocaleString()}건`} sub={`순위 기록 ${daily.date ? kstLabel(daily.date) : "아직 없음"}`} />
         <Card label="최종 후보" value={`${passed.length}명`} sub={`실시간 ${PASS_DAYS}일·${PASS_TRADES}건 이상 + 수익`} />
       </section>
 
       <section className="rounded-md border bg-card px-4 py-4 text-sm sm:px-6">
         <h2 className="font-semibold">어떻게 움직이나</h2>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
-          <li><b className="text-foreground">판단:</b> 투자자마다 &ldquo;어떤 성적(승률·거래당 수익)을, 어느 기간(전체·2년·1년·6개월)으로, 어떤 조건에서 볼지&rdquo;가 다릅니다. 고를 때는 <b className="text-foreground">그 시점까지 끝난 거래의 성적만</b> 봅니다.</li>
+          <li><b className="text-foreground">판단:</b> 투자자마다 &ldquo;어떤 성적(승률·거래당 수익)을, 어느 기간(전체·3개월·1개월·1주)으로, 어떤 조건에서 볼지&rdquo;가 다릅니다. 고를 때는 <b className="text-foreground">그 시점까지 끝난 거래의 성적만</b> 봅니다.</li>
           <li><b className="text-foreground">매매(실시간):</b> <b className="text-foreground">매시 정각 1시간봉이 끝날 때마다</b> 고른 기법의 신호가 뜬 종목을 그 순간 업비트 현재가로 사고, 익절·손절은 체결가가 닿는 즉시(초 단위) 팝니다. 보유 시간·20시간선 기준 매도는 해당 1시간봉 마감 때 현재가로. 동시에 최대 {SLOTS}종목, 한 종목에 계좌의 1/{SLOTS}까지. <Term k="fee">수수료</Term>·<Term k="slippage">슬리피지</Term> 포함.</li>
           <li><b className="text-foreground">순위:</b> 매일 오전 9시에 실시간 계좌로 수익 순위·승률 순위(끝난 거래 {WIN_RANK_MIN}건 이상)를 기록합니다.</li>
           <li><b className="text-foreground">선발:</b> {GEN_DAYS}일마다 실시간 거래 {SELECT_MIN_TRADES}건 이상인 투자자를 수익률로 줄 세워 하위 절반을 탈락시키고, 상위 절반의 판단 방식을 섞고 조금 바꿔 새 투자자를 만듭니다.</li>
@@ -88,7 +94,7 @@ export default async function TradingPage({ searchParams }: { searchParams: Prom
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="mr-2 text-lg font-semibold tracking-tight">투자자 순위</h2>
           {(Object.keys(VIEWS) as View[]).map((k) => <Chip key={k} size="sm" href={`/trading?v=${k}`} on={k === view}>{VIEWS[k]}</Chip>)}
-          <span className="text-xs text-muted-foreground">{daily.date ? `${daily.date} 기록${daily.prevDate ? ` · 화살표 = ${daily.prevDate} 대비` : ""}` : "아직 기록 없음"}</span>
+          <span className="text-xs text-muted-foreground">지금 계좌 기준{daily.date ? ` · ▲▼ = 순위 기록(${kstLabel(daily.date)}) 대비` : ""}{view === "win" ? ` · 승률 순위는 끝난 거래 ${WIN_RANK_MIN}건 이상만` : ""}</span>
         </div>
         <div className="overflow-x-auto rounded-md border bg-card">
           <table className="tabular w-full text-sm">
@@ -114,6 +120,7 @@ export default async function TradingPage({ searchParams }: { searchParams: Prom
                     {x.passed && <span className="ml-2 rounded bg-up-soft px-1.5 py-0.5 text-xs text-up">최종 후보</span>}
                     <div className="mt-1 text-xs text-muted-foreground">{describeJudgment(x.inv.judgment)}</div>
                     <div className="mt-1 text-xs"><span className="text-muted-foreground">지금 고른 기법</span> {x.now.techs.length ? x.now.techs.map((t) => shortTech(t.tech)).join(" / ") : <span className="text-muted-foreground">조건에 맞는 기법 없음 (현금 보유)</span>}</div>
+                    {x.live.trades.some((t) => !t.exitDate) && <div className="mt-1 text-xs"><span className="text-muted-foreground">보유</span> {x.live.trades.filter((t) => !t.exitDate).map((t) => <span key={t.market} className="mr-2 whitespace-nowrap">{names.get(t.market) ?? t.market.replace("KRW-", "")} <span className={diffClass(t.ret)}>{pp(t.ret)}</span></span>)}</div>}
                   </td>
                   <td className={td}>
                     <b className="font-semibold">{won(x.live.equity)}</b> <span className={diffClass(x.live.ret)}>{pp(x.live.ret)}</span>
