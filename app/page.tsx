@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-// 화면은 매매 히스토리 하나로 관리 (2026-11-29). 스크리너 삭제.
+// 첫 화면 = 트레이딩 (2026-11-30).
 export default function Home() {
-  redirect("/history");
+  redirect("/trading");
 }

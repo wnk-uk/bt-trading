@@ -47,3 +47,14 @@ export function dayCandles(market: string, to?: string): Promise<DayCandle[]> {
   if (to) q.set('to', to);
   return get<DayCandle[]>(`/candles/days?${q}`);
 }
+
+export type Ticker = { market: string; trade_price: number; timestamp: number };
+/** 현재가 (여러 종목 한 번에, 100개씩 나눠 요청). */
+export async function tickers(markets: string[]): Promise<Map<string, Ticker>> {
+  const out = new Map<string, Ticker>();
+  for (let k = 0; k < markets.length; k += 100) {
+    const part = markets.slice(k, k + 100);
+    for (const t of await get<Ticker[]>(`/ticker?markets=${part.join(',')}`)) out.set(t.market, t);
+  }
+  return out;
+}

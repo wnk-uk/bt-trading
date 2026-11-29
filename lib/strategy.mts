@@ -20,7 +20,7 @@ export const slipFor = (adv: number | null | undefined) => SLIP_TIERS.find((t) =
 // 'ext10' = 국면 필터 켬 + 진입 시 SMA20 대비 10% 이상 (2026-11-28 tune 관찰 → 실시간으로만 검증하는 가설)
 export type Variant = 'regime' | 'noregime' | 'ext10';
 export const VARIANTS: Variant[] = ['regime', 'noregime', 'ext10'];
-export const VARIANT_LABEL: Record<Variant, string> = { regime: '국면 필터 켬', noregime: '국면 필터 끔', ext10: '이격 10%+ (가설)' };
+export const VARIANT_LABEL: Record<Variant, string> = { regime: '20일선 추세 · BTC 280일선 위만', noregime: '20일선 추세 · BTC 무관', ext10: '20일선 추세 · 20일선보다 10%↑만 (가설)' };
 
 export type Series = {
   market: string;

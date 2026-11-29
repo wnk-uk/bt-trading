@@ -113,7 +113,7 @@ export default async function TradePage({ searchParams }: PageProps<"/trade">) {
   const levels = ex.levels.map((l) => ({ price: l.price, label: l.label, color: TONE[l.tone] }));
 
   const status = !entryDate ? "진입 대기" : closed ? "청산 완료" : "보유 중";
-  const backHref = live ? "/history?src=live" : `/history?t=${t.key}`;
+  const backHref = live ? "/stats/records?src=live" : `/stats/records?t=${t.key}`;
 
   const timeline: { date: string; text: React.ReactNode }[] = [];
   if (ex.setup) timeline.push({ date: ex.setup.date, text: "매집 셋업 — 횡보 중 거래량 급증 (아래 진입 이유 ①)" });
@@ -127,7 +127,7 @@ export default async function TradePage({ searchParams }: PageProps<"/trade">) {
   return (
     <div className="space-y-6">
       <div className="text-sm text-muted-foreground">
-        <Link href={backHref} className="hover:underline">{live ? "매매 히스토리 · 실시간" : `매매 히스토리 · ${t.name.split(" (")[0]}`}</Link> / 거래 상세
+        <Link href={backHref} className="hover:underline">{live ? "기법 검증 기록 · 실시간" : `기법 검증 기록 · ${t.name.split(" (")[0]}`}</Link> / 거래 상세
       </div>
 
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -136,7 +136,7 @@ export default async function TradePage({ searchParams }: PageProps<"/trade">) {
             {live ? <>실시간 가상매매 #{live.row.id} · {PAPER_LABEL[live.row.variant]}</> : <>과거 가상매매 · {t.name} ({STATUS_LABEL[t.status]})</>}
           </div>
           <h1 className="text-[1.75rem] font-semibold tracking-tight">
-            <Link href={`/history?m=${encodeURIComponent(market)}`} className="hover:underline" title="이 종목의 매매 히스토리">{names.get(market) ?? market}</Link>{" "}
+            <Link href={`/stats/records?m=${encodeURIComponent(market)}`} className="hover:underline" title="이 종목의 기법 검증 기록">{names.get(market) ?? market}</Link>{" "}
             <span className="text-base font-normal text-muted-foreground">{market.replace("KRW-", "")}</span>
           </h1>
           <p className="mt-1 text-sm"><span className="text-muted-foreground">진입 · </span>{ex.flow.entry || "—"}</p>

@@ -31,7 +31,7 @@ export default function RootLayout({
       <body className="flex min-h-full flex-col">
         <header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur">
           <div className="mx-auto flex w-full max-w-7xl items-stretch gap-5 px-4 sm:gap-8 sm:px-6">
-            <Link href="/history" className="flex items-center gap-2 py-3 font-bold tracking-tight">
+            <Link href="/trading" className="flex items-center gap-2 py-3 font-bold tracking-tight">
               <span aria-hidden className="grid size-6 place-items-center rounded-sm bg-primary text-[0.7rem] text-primary-foreground">BT</span>
               <span className="hidden text-sm font-semibold sm:inline">일봉 검증 노트</span>
             </Link>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Term from "../components/Term";
 import { connection } from "next/server";
 import { asTrades, getHistory } from "../../lib/history.mts";
 import { getPaperState, PAPER_MIN_DAYS, PAPER_MIN_TRADES, type PaperVariant } from "../../lib/paper.mts";
@@ -40,7 +41,7 @@ export default async function StatsPage() {
     <div className="space-y-8">
       <div>
         <h1 className="text-[1.75rem] font-semibold tracking-tight">통계</h1>
-        <p className="mt-1 max-w-[72ch] text-sm text-muted-foreground">모든 수익률은 수수료·슬리피지 차감 후, 기준일 {asOf}. 이름을 누르면 자세한 내용(기법은 매매 히스토리, 신호는 차트 가이드)으로 이동합니다.</p>
+        <p className="mt-1 max-w-[72ch] text-sm text-muted-foreground">모든 수익률은 <Term k="fee">수수료</Term>·<Term k="slippage">슬리피지</Term> 차감 후, 기준일 {asOf}. 용어가 낯설면 <Link href="/guide/terms" className="underline">용어 사전</Link>. 이름을 누르면 자세한 내용(기법은 기법 검증 기록, 신호는 차트 가이드)으로 이동합니다.</p>
       </div>
 
       <WinStrip
@@ -48,6 +49,11 @@ export default async function StatsPage() {
         rows={SIGNAL_GROUPS.map((g) => ({ group: g, dots: signals.filter((x) => x.sg.group === g && x.test).map((x) => ({ key: x.sg.key, name: x.sg.name, win: x.test!.win })) }))}
         summary={`신호 ${signals.length}개 중 기준선보다 높은 것 ${above}개, 승률 50%를 넘은 것 ${over50}개.`}
       />
+
+      <Link href="/trading" className="block rounded-md border bg-card px-4 py-4 transition-colors hover:border-ring sm:px-6">
+        <div className="text-lg font-semibold tracking-tight">가상 투자자 리그 →</div>
+        <p className="mt-1 max-w-[72ch] text-sm text-muted-foreground">매매 기법 하나씩을 고른 투자자들이 각자 100만 원으로 전 종목을 가상 매매합니다. 투자자별 계좌·승률, 매매 기법 목록, 4주마다 실시간 성적으로 선발.</p>
+      </Link>
 
       <section className="space-y-2">
         <h2 className="text-lg font-semibold tracking-tight">매매 기법</h2>
@@ -57,8 +63,9 @@ export default async function StatsPage() {
               <tr>
                 <th className="px-3 py-2.5 text-left font-medium">기법</th>
                 <th className="px-3 py-2.5 text-left font-medium" title={`통과 기준: 시작 후 ${PAPER_MIN_DAYS}일 + 청산 ${PAPER_MIN_TRADES}건`}>실시간 가상매매</th>
-                <th className={th}>검증 승률<div className="font-normal text-muted-foreground">{SPLIT.slice(0, 4)}~</div></th>
-                <th className={th}>검증 거래당<div className="font-normal text-muted-foreground">{SPLIT.slice(0, 4)}~</div></th>
+                <th className={th}><Term k="winrate">전체 승률</Term><div className="font-normal text-muted-foreground">전 기간</div></th>
+                <th className={th}><Term k="train-test">검증</Term> 승률<div className="font-normal text-muted-foreground">{SPLIT.slice(0, 4)}~</div></th>
+                <th className={th}>검증 <Term k="expectancy">거래당</Term><div className="font-normal text-muted-foreground">{SPLIT.slice(0, 4)}~</div></th>
                 <th className={thMinor}>최근 2년 거래당<div className="font-normal text-muted-foreground">{recentFrom.slice(0, 4)}~</div></th>
                 <th className={thMinor}>검증 청산</th>
               </tr>
@@ -67,6 +74,7 @@ export default async function StatsPage() {
               {TECHNIQUES.map((t) => {
                 const mine = rows.filter((r) => r.techniqueKey === t.key);
                 const sim = mine.filter((r) => r.source === "sim");
+                const all = summarize(asTrades(sim));
                 const test = summarize(asTrades(sim.filter((r) => r.signalDate >= SPLIT)));
                 const recent = summarize(asTrades(sim.filter((r) => r.signalDate >= recentFrom)));
                 const live = summarize(asTrades(mine.filter((r) => r.source === "live")));
@@ -76,16 +84,17 @@ export default async function StatsPage() {
                 return (
                   <tr key={t.key} className="border-b border-border/60 last:border-0 ">
                     <td className="px-3 py-2">
-                      <Link href={`/history?t=${t.key}`} className="font-medium hover:underline" title={t.name}>{t.name.split(" (")[0]}</Link>
+                      <Link href={`/stats/records?t=${t.key}`} className="font-medium hover:underline" title={t.name}>{t.name.split(" (")[0]}</Link>
                       <div className="mt-1"><span className={`rounded px-1.5 py-0.5 text-xs font-medium ${STATUS_STYLE[t.status]}`}>{STATUS_LABEL[t.status]}</span></div>
                     </td>
                     <td className="px-3 py-2 text-xs whitespace-normal">
                       {!v ? <span className="text-muted-foreground">안 함</span> : !start ? <span className="text-muted-foreground">기록 없음 (이 PC)</span> : (
-                        <Link href={`/history?src=live&t=${t.key}`} className="hover:underline">
+                        <Link href={`/stats/records?src=live&t=${t.key}`} className="hover:underline">
                           {days}/{PAPER_MIN_DAYS}일 · {live?.n ?? 0}/{PAPER_MIN_TRADES}건{live && <> · 승률 {pct(live.winRate)} · <span className={diffClass(live.expectancy)}>{pp(live.expectancy, 2)}</span></>}
                         </Link>
                       )}
                     </td>
+                    <td className={`${td} font-semibold`}>{pct(all?.winRate)}<div className="text-xs font-normal text-muted-foreground">{all?.n.toLocaleString() ?? 0}건</div></td>
                     <td className={`${td} font-semibold`}>{pct(test?.winRate)}</td>
                     <td className={`${td} ${diffClass(test?.expectancy)}`}>{pp(test?.expectancy, 2)}</td>
                     <td className={`${tdMinor} ${diffClass(recent?.expectancy)}`}>{pp(recent?.expectancy, 2)}</td>

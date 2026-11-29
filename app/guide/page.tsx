@@ -23,7 +23,7 @@ export default async function GuidePage() {
         <h1 className="text-[1.75rem] font-semibold tracking-tight">차트 가이드</h1>
         <p className="mt-1 max-w-[72ch] text-sm text-muted-foreground">
           차트 분석에서 많이 쓰는 기법을 &ldquo;차트에서 어떻게 보이는지&rdquo;로 설명하고, 업비트 원화마켓 전 종목 일봉에서 그 모양이 나온 뒤 실제로 어떻게 움직였는지를 함께 보여줍니다.
-          신호일 종가로 판정 → 다음 날 시가에 샀다고 가정, 수수료·슬리피지 포함, 기준일 {asOf}. 매매 기법(익절·손절이 붙은 완성된 방식)이 아니라 <b>재료가 되는 신호 하나씩</b>입니다.
+          신호일 종가로 판정 → 다음 날 시가에 샀다고 가정, 수수료·슬리피지 포함, 기준일 {asOf}. 매매 기법(익절·손절이 붙은 완성된 방식)이 아니라 <b>재료가 되는 신호 하나씩</b>입니다. 용어가 낯설면 <Link href="/guide/terms" className="underline">용어 사전</Link>을 먼저 보세요.
         </p>
       </div>
 

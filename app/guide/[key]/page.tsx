@@ -244,7 +244,7 @@ export default async function SignalGuidePage({ params, searchParams }: PageProp
                 return (
                   <tr key={`${o.market}-${o.date}`} className={`border-b border-border/60 last:border-0  ${on ? "bg-info-soft" : ""}`}>
                     <td className="px-3 py-1.5">{o.date}</td>
-                    <td className="px-3 py-1.5"><Link href={`/history?m=${encodeURIComponent(o.market)}`} className="hover:underline">{names.get(o.market) ?? o.market}</Link> <span className="text-xs text-muted-foreground">{o.market.replace("KRW-", "")}</span></td>
+                    <td className="px-3 py-1.5"><Link href={`/stats/records?m=${encodeURIComponent(o.market)}`} className="hover:underline">{names.get(o.market) ?? o.market}</Link> <span className="text-xs text-muted-foreground">{o.market.replace("KRW-", "")}</span></td>
                     <td className={td}>{krw(o.entry)}</td>
                     {o.ret.map((r, k) => <td key={k} className={`${td} ${diffClass(r)}`}>{pp(r)}</td>)}
                     <td className={`${td} ${o.touch === "tp" ? "text-up" : o.touch === "sl" ? "text-down" : "text-muted-foreground"}`}>{o.touch === "tp" ? "익절선" : o.touch === "sl" ? "손절선" : o.touch === "none" ? "없음" : "진행 중"}</td>

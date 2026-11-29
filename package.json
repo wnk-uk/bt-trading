@@ -16,7 +16,7 @@
     "test:strategy": "node scripts/test-strategy.mts",
     "paper": "node scripts/paper.mts",
     "test:paper": "node scripts/test-paper.mts",
-    "daily": "node scripts/collect.mts && node scripts/mcap.mts && node scripts/paper.mts",
+    "daily": "node scripts/collect.mts && node scripts/mcap.mts && node scripts/paper.mts && node scripts/league.mts",
     "mcap": "node scripts/mcap.mts",
     "tune": "node scripts/tune.mts",
     "momentum": "node scripts/momentum.mts",
@@ -28,7 +28,10 @@
     "watch": "node scripts/watch.mts",
     "test:explain": "node scripts/test-explain.mts",
     "test:signals": "node scripts/test-signals.mts",
-    "fail2026": "node scripts/fail2026.mts"
+    "fail2026": "node scripts/fail2026.mts",
+    "league": "node scripts/league.mts",
+    "test:investors": "node scripts/test-investors.mts",
+    "live": "node scripts/live.mts"
   },
   "dependencies": {
     "ccxt": "^4.5.94",

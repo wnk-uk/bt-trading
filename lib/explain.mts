@@ -89,16 +89,16 @@ export function explainTrade(how: How, s: Series, btc: Series, t: TradeRef): Exp
     const bc = r.close.get(b.date), bm = r.ma.get(b.date);
     entryChecks = [
       { label: '20일선 위', value: `종가 ${krw(c)} · 20일선 ${krw(a)} (${signedPct(c / a - 1, 1)})`, rule: '종가 > 20일선', pass: c > a },
-      { label: '정배열', value: `20일선 ${krw(a)} · 50일선 ${krw(m50)}`, rule: '20일선 > 50일선', pass: a > m50 },
-      ...(minExt > 0 ? [{ label: '이격', value: signedPct(c / a - 1, 1), rule: `20일선 대비 ≥ +${pct(minExt)}`, pass: c >= a * (1 + minExt) }] : []),
+      { label: '정배열 (20일선 > 50일선)', value: `20일선 ${krw(a)} · 50일선 ${krw(m50)}`, rule: '20일선 > 50일선', pass: a > m50 },
+      ...(minExt > 0 ? [{ label: '20일선과 거리', value: `20일선보다 ${signedPct(c / a - 1, 1)}`, rule: `20일선보다 +${pct(minExt)} 이상 위`, pass: c >= a * (1 + minExt) }] : []),
       { label: '유동성', value: `20일 평균 거래대금 ${eok(v)}`, rule: `≥ ${eok(LIQUIDITY_MIN_KRW)}`, pass: v >= LIQUIDITY_MIN_KRW },
       e.variant === 'noregime'
-        ? { label: 'BTC 국면', value: bc && bm ? `BTC ${krw(bc)} · ${REGIME_MA_DAYS}일선 ${krw(bm)}` : '—', rule: '참고 (이 방식은 국면을 안 봄)', pass: null }
-        : { label: 'BTC 국면', value: bc && bm ? `BTC ${krw(bc)} · ${REGIME_MA_DAYS}일선 ${krw(bm)} (${signedPct(bc / bm - 1, 1)})` : `${REGIME_MA_DAYS}일선 이력 부족 → 필터 안 함`, rule: `BTC ≥ ${REGIME_MA_DAYS}일선`, pass: bm == null || (bc ?? 0) >= bm },
+        ? { label: `BTC ${REGIME_MA_DAYS}일선`, value: bc && bm ? `BTC ${krw(bc)} · ${REGIME_MA_DAYS}일선 ${krw(bm)}` : '—', rule: '참고 (이 방식은 BTC를 안 봄)', pass: null }
+        : { label: `BTC ${REGIME_MA_DAYS}일선`, value: bc && bm ? `BTC ${krw(bc)} · ${REGIME_MA_DAYS}일선 ${krw(bm)} (${signedPct(bc / bm - 1, 1)})` : `${REGIME_MA_DAYS}일선 이력 부족 → 조건 안 봄`, rule: `BTC 종가가 ${REGIME_MA_DAYS}일선 위 (시장 하락기 아님)`, pass: bm == null || (bc ?? 0) >= bm },
     ];
     summary = `정배열 상승 추세 · 20일선 대비 ${signedPct(c / a - 1, 1)} · 거래대금 ${eok(v)}`;
     entryLine = minExt > 0
-      ? `20일선 ${krw(a)} 대비 ${signedPct(c / a - 1, 1)} 이격(≥ +${pct(minExt)}) 마감 → 진입`
+      ? `종가 ${krw(c)}가 20일선 ${krw(a)}보다 ${signedPct(c / a - 1, 1)} 위에서 마감(기준 +${pct(minExt)} 이상) → 진입`
       : `20일선 ${krw(a)} 위 정배열 마감(종가 ${krw(c)}) → 진입`;
     from = sig - 50;
   } else if (e.kind === 'accum') {
