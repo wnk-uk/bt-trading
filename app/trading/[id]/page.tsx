@@ -79,7 +79,7 @@ function PickList({ pick }: { pick: Pick }) {
         return (
           <li key={t.key} className="rounded-sm border px-3 py-2">
             <div className="text-xs text-muted-foreground">{k + 1}순위 · 고를 때 성적: {Math.round(t.n).toLocaleString()}건 · 승률 {pct(t.win)} · 거래당 <span className={diffClass(t.mean)}>{pp(t.mean, 2)}</span></div>
-            <div className="mt-1"><span className="text-muted-foreground">살 때</span> <Link href={`/guide/${t.tech.signal}`} className="hover:underline">{d.buy}</Link> → 다음 날 시가</div>
+            <div className="mt-1"><span className="text-muted-foreground">살 때</span> <Link href={`/guide/${t.tech.signal}`} className="hover:underline">{d.buy}</Link> (1시간봉 마감) → 그 순간 현재가로 매수</div>
             <div><span className="text-muted-foreground">팔 때</span> {d.sell}</div>
             <div><span className="text-muted-foreground">조건</span> {d.btc}</div>
           </li>

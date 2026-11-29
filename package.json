@@ -31,7 +31,8 @@
     "fail2026": "node scripts/fail2026.mts",
     "league": "node scripts/league.mts",
     "test:investors": "node scripts/test-investors.mts",
-    "live": "node scripts/live.mts"
+    "live": "node scripts/live.mts",
+    "collect:1h": "node scripts/collect-1h.mts"
   },
   "dependencies": {
     "ccxt": "^4.5.94",

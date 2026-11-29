@@ -2,12 +2,13 @@ import type { DatabaseSync } from 'node:sqlite';
 import { openDb } from './db.mts';
 import { buyFill, sellFill, netReturn, slipFor, exitSignal, COST, type Series, type Trade } from './strategy.mts';
 import { tpslCheck } from './exits.mts';
-import { ctxOf, SIGNALS, SIGNAL_MIN_ADV, SIGNAL_SPLIT, type Ctx } from './signals.mts';
-import { getUniverse } from './techniques.mts';
-import { loadLiveAccounts, emptyAccount } from './live.mts';
+import { ctxOf, SIGNALS, SIGNAL_MIN_ADV, type Ctx } from './signals.mts';
+import { loadUniverse1h } from './universe1h.mts';
+import { loadLiveAccounts, emptyAccount, kstStartKey } from './live.mts';
 
 // 가상 투자자 리그 (2026-11-29~30 사용자 확정).
-//   매매 기법 = 매수 신호(차트 신호 34개) + 매도 규칙(31가지) + BTC 조건(2가지) → 목록(CATALOG) 2,108개. 과거 성적을 매일 계산해 DB에 보관.
+//   **1시간봉 기준** (2026-11-30 사용자: 하루 한 번 매수로는 데이터가 안 쌓임). 신호·지표는 일봉과 같은 코드를 봉 단위로 (20일선 → 20시간선).
+//   매매 기법 = 매수 신호(차트 신호 34개) + 매도 규칙(31가지) + BTC 조건(2가지) → 목록(CATALOG) 2,108개. 과거 성적(1시간봉 1년)을 매일 계산해 DB에 보관.
 //   투자자 = 정해진 기법이 없다. 각자의 "판단 방식"(어떤 성적을, 어느 기간으로, 어떤 조건에서 보는지)으로
 //            그 시점까지 알려진 성적만 보고 좋아 보이는 기법을 골라 투자하고, 주기마다 다시 고른다 (2026-11-30 원칙).
 //   계좌: 1인당 100만 원, 동시 최대 SLOTS종목, 한 종목에 (전날 평가액 ÷ SLOTS)까지, 같은 날 신호가 많으면 고른 순위 → 거래대금 순.
@@ -17,7 +18,7 @@ import { loadLiveAccounts, emptyAccount } from './live.mts';
 
 // ── 매매 기법 ─────────────────────────────────────────
 
-export type InvestorExit = { kind: 'hold'; days: number } | { kind: 'tpsl'; tp: number; sl: number } | { kind: 'ma20' };
+export type InvestorExit = { kind: 'hold'; hours: number } | { kind: 'tpsl'; tp: number; sl: number } | { kind: 'ma20' };
 export type Tech = { signal: string; exit: InvestorExit; btc: 'bull' | 'any' };
 
 export const CAPITAL = 1_000_000; // 투자자 1인당 시작 금액 (원)
@@ -28,10 +29,10 @@ export const SELECT_MIN_TRADES = 10; // 선발 대상이 되는 실시간 청산
 export const PASS_DAYS = 28;
 export const PASS_TRADES = 30;
 export const POPULATION = 204;
-export const TPSL_MAX_DAYS = 30;
-const TP = [0.05, 0.1, 0.15, 0.2, 0.3], SL = [0.03, 0.05, 0.1, 0.15, 0.2], HOLD = [3, 5, 10, 20, 30];
+export const TPSL_MAX_HOURS = 72; // 익절·손절 기법도 이 시간이 지나면 정리
+const TP = [0.02, 0.03, 0.05, 0.08, 0.12], SL = [0.01, 0.02, 0.03, 0.05, 0.08], HOLD = [3, 6, 12, 24, 48]; // 보유 시간
 const ALL_EXITS: InvestorExit[] = [
-  ...HOLD.map((days) => ({ kind: 'hold' as const, days })),
+  ...HOLD.map((hours) => ({ kind: 'hold' as const, hours })),
   ...TP.flatMap((tp) => SL.map((sl) => ({ kind: 'tpsl' as const, tp, sl }))),
   { kind: 'ma20' },
 ];
@@ -39,7 +40,7 @@ export const CATALOG: Tech[] = SIGNALS.flatMap((sg) => ALL_EXITS.flatMap((exit) 
 
 const pctTxt = (x: number) => `${Math.round(x * 100)}%`;
 export function techKey(t: Tech) {
-  const e = t.exit.kind === 'hold' ? `hold${t.exit.days}` : t.exit.kind === 'tpsl' ? `tp${t.exit.tp}sl${t.exit.sl}` : 'ma20';
+  const e = t.exit.kind === 'hold' ? `hold${t.exit.hours}h` : t.exit.kind === 'tpsl' ? `tp${t.exit.tp}sl${t.exit.sl}` : 'ma20';
   return `${t.signal}|${e}|${t.btc}`;
 }
 const signalName = (key: string) => SIGNALS.find((s) => s.key === key)?.name ?? key;
@@ -47,43 +48,43 @@ export const signalGroup = (key: string) => SIGNALS.find((s) => s.key === key)?.
 export function describeTech(t: Tech) {
   return {
     buy: signalName(t.signal),
-    sell: t.exit.kind === 'hold' ? `산 날부터 ${t.exit.days}일 지나면 다음 날 시가에 팖`
-      : t.exit.kind === 'tpsl' ? `+${pctTxt(t.exit.tp)} 오르면 이익 실현, −${pctTxt(t.exit.sl)} 내리면 손절 (최대 ${TPSL_MAX_DAYS}일)`
-      : '종가가 20일 평균선 아래로 내려가면 다음 날 시가에 팖',
+    sell: t.exit.kind === 'hold' ? `산 뒤 ${t.exit.hours}시간 지나면 팖`
+      : t.exit.kind === 'tpsl' ? `+${pctTxt(t.exit.tp)} 오르면 이익 실현, −${pctTxt(t.exit.sl)} 내리면 손절 (최대 ${TPSL_MAX_HOURS}시간)`
+      : '1시간봉 종가가 20시간 평균선 아래로 내려가면 팖',
     btc: t.btc === 'bull' ? 'BTC가 280일 평균선 위일 때만 삼' : 'BTC 흐름과 상관없이 삼',
   };
 }
 export function shortTech(t: Tech) {
-  const sell = t.exit.kind === 'hold' ? `${t.exit.days}일 보유` : t.exit.kind === 'tpsl' ? `+${pctTxt(t.exit.tp)} / −${pctTxt(t.exit.sl)}` : '20일선 이탈 매도';
+  const sell = t.exit.kind === 'hold' ? `${t.exit.hours}시간 보유` : t.exit.kind === 'tpsl' ? `+${pctTxt(t.exit.tp)} / −${pctTxt(t.exit.sl)}` : '20시간선 이탈 매도';
   return `${signalName(t.signal)} · ${sell} · ${t.btc === 'bull' ? 'BTC 280일선 위만' : 'BTC 무관'}`;
 }
-export const exitKindLabel: Record<InvestorExit['kind'], string> = { hold: '정해진 기간 보유', tpsl: '목표 이익·손절선', ma20: '20일선 이탈 시 매도' };
+export const exitKindLabel: Record<InvestorExit['kind'], string> = { hold: '정해진 시간 보유', tpsl: '목표 이익·손절선', ma20: '20시간선 이탈 시 매도' };
 
 // ── 투자자의 판단 방식 ─────────────────────────────────────
 
 export type Judgment = {
   metric: 'win' | 'mean' | 'safe'; // 승률 최고 / 거래당 수익 최고 / 거래당 수익이 플러스인 것 중 승률 최고
-  window: 0 | 730 | 365 | 182; // 성적을 보는 기간 (일, 0 = 전 기간)
+  window: 0 | 90 | 30 | 7; // 성적을 보는 기간 (일, 0 = 보관한 전 기간)
   minTrades: 30 | 100; // 그 기간 거래가 이만큼 이상인 기법만 믿음
   exit: 'any' | InvestorExit['kind']; // 선호하는 매도 방식
   btc: 'any' | 'bull'; // BTC 280일선 위일 때만 사는 기법만 쓸지
   topK: 1 | 3; // 동시에 쓰는 기법 수
-  every: 7 | 28; // 다시 고르는 주기 (일)
+  every: 1 | 7; // 다시 고르는 주기 (일)
 };
 const J_SPACE = {
-  metric: ['win', 'mean', 'safe'], window: [0, 730, 365, 182], minTrades: [30, 100],
-  exit: ['any', 'hold', 'tpsl', 'ma20'], btc: ['any', 'bull'], topK: [1, 3], every: [7, 28],
+  metric: ['win', 'mean', 'safe'], window: [0, 90, 30, 7], minTrades: [30, 100],
+  exit: ['any', 'hold', 'tpsl', 'ma20'], btc: ['any', 'bull'], topK: [1, 3], every: [1, 7],
 } as const;
 type JDim = keyof typeof J_SPACE;
 const J_DIMS = Object.keys(J_SPACE) as JDim[];
 
 export const judgmentKey = (j: Judgment) => J_DIMS.map((d) => `${d}=${j[d]}`).join('|');
 export const METRIC_LABEL: Record<Judgment['metric'], string> = { win: '승률이 가장 높은', mean: '거래당 수익이 가장 큰', safe: '거래당 수익이 플러스인 것 중 승률이 가장 높은' };
-export const windowLabel = (w: Judgment['window']) => (w === 0 ? '전 기간' : w === 730 ? '최근 2년' : w === 365 ? '최근 1년' : '최근 6개월');
+export const windowLabel = (w: Judgment['window']) => (w === 0 ? '보관한 전 기간' : w === 90 ? '최근 3개월' : w === 30 ? '최근 1개월' : '최근 1주');
 /** 판단 방식을 한 문장으로. */
 export function describeJudgment(j: Judgment) {
   const cond = [j.exit !== 'any' ? `${exitKindLabel[j.exit]} 방식만` : null, j.btc === 'bull' ? 'BTC 280일선 조건이 있는 것만' : null].filter(Boolean).join(', ');
-  return `${windowLabel(j.window)} 성적에서 ${METRIC_LABEL[j.metric]} 기법 ${j.topK}개를 골라 씀 (거래 ${j.minTrades}건 이상${cond ? `, ${cond}` : ''}) · ${j.every === 7 ? '매주' : '4주마다'} 다시 고름`;
+  return `${windowLabel(j.window)} 성적에서 ${METRIC_LABEL[j.metric]} 기법 ${j.topK}개를 골라 씀 (거래 ${j.minTrades}건 이상${cond ? `, ${cond}` : ''}) · ${j.every === 1 ? '매일' : '매주'} 다시 고름`;
 }
 
 export type Investor = { id: number; key: string; judgment: Judgment; generation: number; born: string; retired: string | null; parents: string | null };
@@ -108,8 +109,8 @@ export function detector(s: Series, x: Ctx) {
   };
 }
 export const exitSpec = (exit: InvestorExit) =>
-  exit.kind === 'tpsl' ? { kind: 'tpsl' as const, tp: exit.tp, sl: exit.sl, maxDays: TPSL_MAX_DAYS }
-  : exit.kind === 'hold' ? { kind: 'tpsl' as const, tp: Infinity, sl: 1, maxDays: exit.days } // 정해진 기간 보유 = 익절·손절 없는 기간 청산
+  exit.kind === 'tpsl' ? { kind: 'tpsl' as const, tp: exit.tp, sl: exit.sl, maxDays: TPSL_MAX_HOURS / 24 }
+  : exit.kind === 'hold' ? { kind: 'tpsl' as const, tp: Infinity, sl: 1, maxDays: exit.hours / 24 } // 정해진 기간 보유 = 익절·손절 없는 기간 청산
   : null;
 
 /** 기법 하나를 종목 하나에 자금 제한 없이 적용 (기법 성적 계산용). 종목당 동시 1포지션, 진입 = 신호 다음 봉 시가. */
@@ -228,9 +229,9 @@ export function runAccount(series: Series[], idx: Map<string, number>[], days: s
       p.last = s.bars[j].close;
       if (spec) {
         const hit = tpslCheck(s.bars, p.ent, j, spec, p.slip);
-        if (hit === 'time') p.pending = p.exit.kind === 'hold' ? `${p.exit.days}일 보유 끝` : `${TPSL_MAX_DAYS}일 지나 정리`;
+        if (hit === 'time') p.pending = p.exit.kind === 'hold' ? `${p.exit.hours}시간 보유 끝` : `${TPSL_MAX_HOURS}시간 지나 정리`;
         else if (hit) sell(p, j, hit.px, hit.kind === 'tp' ? '목표 이익 도달 (익절)' : '손절선 도달 (손절)');
-      } else if (exitSignal(s, j)) p.pending = '종가가 20일선 아래';
+      } else if (exitSignal(s, j)) p.pending = '종가가 20시간선 아래';
     }
     const v = cash + pos.reduce((a, p) => a + p.qty * p.last, 0);
     peak = Math.max(peak, v);
@@ -266,8 +267,8 @@ export function ensureInvestorTables(db: DatabaseSync) {
       key       TEXT PRIMARY KEY,       -- techKey
       tech      TEXT NOT NULL,          -- JSON Tech
       n INTEGER NOT NULL, win REAL, mean REAL, trim REAL,                 -- 전 기간
-      test_n INTEGER NOT NULL, test_win REAL, test_mean REAL,             -- SIGNAL_SPLIT 이후
-      recent_n INTEGER NOT NULL, recent_win REAL, recent_mean REAL,       -- 최근 2년
+      test_n INTEGER NOT NULL, test_win REAL, test_mean REAL,             -- 최근 3개월
+      recent_n INTEGER NOT NULL, recent_win REAL, recent_mean REAL,       -- 최근 1개월
       weekly    TEXT NOT NULL,          -- JSON [[주 번호(청산일 기준), 건수, 이익 건수, 수익률 합], ...] — 투자자가 그 시점까지의 성적만 보고 고르는 데 씀
       version   TEXT NOT NULL
     );
@@ -343,7 +344,13 @@ export function runLeague(path?: string): GenLog {
     const asOf = (db.prepare('SELECT MAX(date) AS d FROM candles').get() as { d: string }).d;
     const leagueStart = getLeagueStart(db);
     let all = loadInvestors(db);
-    if (all.some((x) => !('metric' in x.judgment))) { db.exec('DELETE FROM investors'); all = []; } // 2026-11-30 이전 형식(고정 기법) → 다시 시작
+    // 판단 방식의 선택지가 바뀌었으면(예: 2026-11-30 일봉 → 1시간봉) 1세대부터 다시 시작
+    const valid = (j: Judgment) => J_DIMS.every((d) => (J_SPACE[d] as readonly unknown[]).includes(j[d]));
+    if (all.some((x) => !valid(x.judgment))) {
+      db.exec('DELETE FROM investors');
+      for (const t of ['league_daily', 'league_equity', 'league_picks']) try { db.exec(`DELETE FROM ${t}`); } catch { /* 아직 없는 표 */ }
+      all = [];
+    }
     if (all.length === 0) {
       db.exec('BEGIN');
       for (const j of gen0()) insert(db, j, 1, asOf, null);
@@ -394,9 +401,7 @@ function agg(rets: number[]): Agg | null {
 }
 const weekOf = (date: string) => Math.floor(Date.parse(date) / 86_400_000 / 7);
 
-const dataVersion = (db: DatabaseSync) =>
-  (db.prepare("SELECT value FROM paper_meta WHERE key = 'data_version'").get() as { value: string } | undefined)?.value
-  ?? `rowid:${(db.prepare('SELECT MAX(rowid) AS v FROM candles').get() as { v: number | null }).v}`;
+const dataVersion = () => `1h:${loadUniverse1h().asOf.slice(0, 10)}`; // 하루 한 번만 다시 계산 (매시 계산하면 매수가 늦어짐)
 
 /** 매매 기법 목록 전체의 과거 성적(전 기간·구간별·주별)을 계산해 DB에 저장 (데이터 버전이 같으면 건너뜀). */
 export function refreshTechniqueStats(path?: string): { computed: boolean; count: number; ms: number } {
@@ -404,11 +409,11 @@ export function refreshTechniqueStats(path?: string): { computed: boolean; count
   const db = openDb(path);
   try {
     ensureInvestorTables(db);
-    const version = dataVersion(db);
+    const version = dataVersion();
     const have = db.prepare('SELECT COUNT(*) AS n, MIN(version) AS v FROM technique_stats_v2').get() as { n: number; v: string | null };
     if (have.n === CATALOG.length && have.v === version) return { computed: false, count: have.n, ms: Date.now() - t0 };
-    const { u, asOf } = getUniverse();
-    const recentFrom = `${Number(asOf.slice(0, 4)) - 1}-01-01`;
+    const u = loadUniverse1h(), asOf = u.asOf;
+    const testFrom = addDays(asOf, -90), recentFrom = addDays(asOf, -30);
     const acc = CATALOG.map(() => ({ all: [] as number[], test: [] as number[], recent: [] as number[], weekly: new Map<number, [number, number, number]>() }));
     for (const s of u.series) {
       if (s.bars.length < 30) continue;
@@ -422,7 +427,7 @@ export function refreshTechniqueStats(path?: string): { computed: boolean; count
         for (const tr of simulateInvestor(s, sig, t.exit, u.btcOpen, u.btcLast)) {
           if (tr.open) continue;
           a.all.push(tr.ret);
-          if (tr.signalDate >= SIGNAL_SPLIT) a.test.push(tr.ret);
+          if (tr.signalDate >= testFrom) a.test.push(tr.ret);
           if (tr.signalDate >= recentFrom) a.recent.push(tr.ret);
           const w = weekOf(tr.exitDate), cell = a.weekly.get(w) ?? [0, 0, 0];
           cell[0]++; if (tr.ret > 0) cell[1]++; cell[2] += tr.ret;
@@ -518,7 +523,7 @@ let cache: { u: unknown; reg: string; base: BaseRow[]; asOf: string; leagueStart
 
 /** 투자자별 실시간 계좌 (매매 시작일부터). 무거운 부분(지금 고르는 기법)은 데이터·등록부·기법 성적·시작일이 바뀔 때까지 메모리에 보관. */
 export function computeLeague(): { rows: LeagueRow[]; asOf: string } {
-  const { u, asOf } = getUniverse();
+  const u = loadUniverse1h(), asOf = u.asOf;
   const db = openDb();
   let invs: Investor[], leagueStart: string | null;
   try { invs = loadInvestors(db).filter((x) => 'metric' in x.judgment); leagueStart = getLeagueStart(db); } finally { db.close(); }
@@ -544,7 +549,7 @@ function assemble(c: NonNullable<typeof cache>): { rows: LeagueRow[]; asOf: stri
   const rows = c.base.map(({ inv, nowFallback }) => {
     const start = startOf(inv.id);
     const live = accounts.get(inv.id) ?? emptyAccount(start);
-    const livePicks: Pick[] = (picks.get(inv.id) ?? []).filter((p) => p.date >= start).map((p) => ({
+    const livePicks: Pick[] = (picks.get(inv.id) ?? []).filter((p) => p.date >= kstStartKey(start)).map((p) => ({
       from: p.date, techs: p.keys.map((k) => c.techs.get(k)).filter((t): t is TechniqueStat => !!t).map((t) => ({ key: t.key, tech: t.tech, n: t.n, win: t.win ?? 0, mean: t.mean ?? 0 })),
     }));
     const liveDays = Math.max(0, Math.round((Date.parse(inv.retired ?? today) - Date.parse(start)) / 86_400_000) + 1);

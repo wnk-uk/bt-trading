@@ -78,8 +78,8 @@ export default async function TradingPage({ searchParams }: { searchParams: Prom
         <h2 className="font-semibold">어떻게 움직이나</h2>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
           <li><b className="text-foreground">판단:</b> 투자자마다 &ldquo;어떤 성적(승률·거래당 수익)을, 어느 기간(전체·2년·1년·6개월)으로, 어떤 조건에서 볼지&rdquo;가 다릅니다. 고를 때는 <b className="text-foreground">그 시점까지 끝난 거래의 성적만</b> 봅니다.</li>
-          <li><b className="text-foreground">매매(실시간):</b> 매일 오전 9시 일봉이 끝나면 고른 기법의 신호가 뜬 종목을 <b className="text-foreground">그 순간 업비트 현재가</b>로 사고, 익절·손절은 장중 체결가가 닿는 즉시(초 단위) 팝니다. 보유 기간·20일선 기준 매도는 다음 마감 때 현재가로. 동시에 최대 {SLOTS}종목, 한 종목에 계좌의 1/{SLOTS}까지. <Term k="fee">수수료</Term>·<Term k="slippage">슬리피지</Term> 포함.</li>
-          <li><b className="text-foreground">순위:</b> 매일 아침 새 일봉이 나오면 실시간 계좌로 수익 순위·승률 순위(끝난 거래 {WIN_RANK_MIN}건 이상)를 기록합니다.</li>
+          <li><b className="text-foreground">매매(실시간):</b> <b className="text-foreground">매시 정각 1시간봉이 끝날 때마다</b> 고른 기법의 신호가 뜬 종목을 그 순간 업비트 현재가로 사고, 익절·손절은 체결가가 닿는 즉시(초 단위) 팝니다. 보유 시간·20시간선 기준 매도는 해당 1시간봉 마감 때 현재가로. 동시에 최대 {SLOTS}종목, 한 종목에 계좌의 1/{SLOTS}까지. <Term k="fee">수수료</Term>·<Term k="slippage">슬리피지</Term> 포함.</li>
+          <li><b className="text-foreground">순위:</b> 매일 오전 9시에 실시간 계좌로 수익 순위·승률 순위(끝난 거래 {WIN_RANK_MIN}건 이상)를 기록합니다.</li>
           <li><b className="text-foreground">선발:</b> {GEN_DAYS}일마다 실시간 거래 {SELECT_MIN_TRADES}건 이상인 투자자를 수익률로 줄 세워 하위 절반을 탈락시키고, 상위 절반의 판단 방식을 섞고 조금 바꿔 새 투자자를 만듭니다.</li>
         </ul>
       </section>

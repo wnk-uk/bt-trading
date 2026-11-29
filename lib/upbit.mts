@@ -58,3 +58,10 @@ export async function tickers(markets: string[]): Promise<Map<string, Ticker>> {
   }
   return out;
 }
+
+/** Up to 200 minute candles (unit = 1·3·5·15·30·60·240분) strictly before `to` (ISO UTC), newest first. */
+export function minuteCandles(market: string, unit: number, to?: string): Promise<DayCandle[]> {
+  const q = new URLSearchParams({ market, count: '200' });
+  if (to) q.set('to', to);
+  return get<DayCandle[]>(`/candles/minutes/${unit}?${q}`);
+}

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { openDb, getBars } from '../lib/db.mts';
 import { prepare } from '../lib/strategy.mts';
 import { simulateExit } from '../lib/exits.mts';
-import { simulateInvestor, runAccount, type InvestorExit, type AcctEvent } from '../lib/investors.mts';
+import { simulateInvestor, runAccount, TPSL_MAX_HOURS, type InvestorExit, type AcctEvent } from '../lib/investors.mts';
 
 // 가상 투자자 매매 테스트
 // 1) 목표 이익·손절선 매도 = 기존 기법의 계산(simulateExit)과 같은 거래
@@ -10,7 +10,7 @@ import { simulateInvestor, runAccount, type InvestorExit, type AcctEvent } from 
 // 3) 100만 원 계좌: 자금·종목 수 제한을 사실상 없애면 종목별 매매와 같은 거래·수익률
 const db = openDb();
 const markets = ['KRW-BTC', 'KRW-ETH', 'KRW-XRP', 'KRW-DOGE', 'KRW-SOL', 'KRW-ARDR'];
-const exits: InvestorExit[] = [{ kind: 'hold', days: 10 }, { kind: 'hold', days: 5 }, { kind: 'tpsl', tp: 0.1, sl: 0.05 }, { kind: 'tpsl', tp: 0.3, sl: 0.2 }, { kind: 'ma20' }];
+const exits: InvestorExit[] = [{ kind: 'hold', hours: 240 }, { kind: 'hold', hours: 120 }, { kind: 'tpsl', tp: 0.1, sl: 0.05 }, { kind: 'tpsl', tp: 0.3, sl: 0.2 }, { kind: 'ma20' }];
 const btcOpen = new Map<string, number>();
 let trades = 0, cuts = 0;
 for (const m of markets) {
@@ -19,7 +19,7 @@ for (const m of markets) {
   // 1)
   for (const [tp, sl] of [[0.1, 0.05], [0.2, 0.1]]) {
     const a = simulateInvestor(s, sig, { kind: 'tpsl', tp, sl }, btcOpen, 1);
-    const b = simulateExit(s, sig, { kind: 'tpsl', tp, sl, maxDays: 30 }, btcOpen, 1);
+    const b = simulateExit(s, sig, { kind: 'tpsl', tp, sl, maxDays: TPSL_MAX_HOURS / 24 }, btcOpen, 1);
     assert.deepEqual(a, b, `${m} tp${tp} sl${sl}: 기존 계산과 다름`);
   }
   // 2)

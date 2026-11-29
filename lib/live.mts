@@ -1,16 +1,17 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { openDb } from './db.mts';
-import { loadUniverse } from './sim.mts';
+import { loadUniverse1h } from './universe1h.mts';
+import { currentHour, hourKey } from './candles1h.mts';
 import { COST, exitSignal, slipFor } from './strategy.mts';
 import { ctxOf } from './signals.mts';
 import { tickers } from './upbit.mts';
 import {
-  CAPITAL, SLOTS, MIN_ORDER, TPSL_MAX_DAYS, addDays, choose, detector, getLeagueStart, loadInvestors, loadTechniqueStats, prefixer, signalArray,
+  CAPITAL, SLOTS, MIN_ORDER, TPSL_MAX_HOURS, choose, detector, getLeagueStart, loadInvestors, loadTechniqueStats, prefixer, signalArray,
   type Account, type AcctTrade, type InvestorExit, type Pick,
 } from './investors.mts';
 
-// 실시간 매매 엔진 (2026-11-30 사용자: 종가 가정 대신 초·분 단위 실시간 체결).
-//   ① 매일 KST 09:00 일봉 마감 직후: 수집 → 마감 기준 매도(보유 기간 끝·20일선 이탈) → 투자자별 기법 다시 고르기 → 마감 봉 신호 종목을 그 순간 업비트 현재가로 매수
+// 실시간 매매 엔진 (2026-11-30 사용자: 종가 가정 대신 초·분 단위 실시간 체결, 매수는 1시간봉마다).
+//   ① 매시 정각 1시간봉 마감 직후: 수집 → 마감 기준 매도(보유 시간 끝·20시간선 이탈) → 주기가 된 투자자는 기법 다시 고르기 → 마감 봉 신호 종목을 그 순간 업비트 현재가로 매수
 //   ② 장중: 업비트 웹소켓 체결가로 익절(지정가 = 목표가) / 손절(시장가 = 체결가 − 슬리피지)을 바로 기록
 //   ③ 매시간 투자자별 평가액 기록, 현재가는 1분마다 저장 → 화면의 실시간 계좌는 이 기록으로 계산 (일봉 가정 없음)
 //   주문은 내지 않는다 (가상 체결). 실주문 연결은 lib/real.mts.
@@ -27,8 +28,8 @@ export function ensureLive(db: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS league_trades (
       id INTEGER PRIMARY KEY, investor_id INTEGER NOT NULL, market TEXT NOT NULL,
       tech TEXT NOT NULL, exit TEXT NOT NULL,           -- 쓴 기법(techKey), 매도 규칙(JSON)
-      signal_date TEXT NOT NULL,                        -- 신호를 낸 일봉
-      entry_bar TEXT NOT NULL,                          -- 산 날의 일봉 날짜 (보유 기간 계산)
+      signal_date TEXT NOT NULL,                        -- 신호를 낸 1시간봉
+      entry_bar TEXT NOT NULL,                          -- 산 시각의 1시간봉 (보유 시간 계산)
       entry_at TEXT NOT NULL,                           -- 실제 매수 시각 (ISO)
       base_price REAL NOT NULL,                         -- 매수 순간 현재가 (익절·손절 기준)
       entry_price REAL NOT NULL,                        -- 체결가 (슬리피지 반영)
@@ -47,7 +48,8 @@ const meta = (db: DatabaseSync, key: string) => (db.prepare('SELECT value FROM p
 const setMeta = (db: DatabaseSync, key: string, value: string) =>
   db.prepare('INSERT INTO paper_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value);
 const fee = COST.fee;
-const utcToday = () => new Date().toISOString().slice(0, 10);
+/** 매매 시작일(KST 날짜)의 0시를 1시간봉 키(UTC)로. 예: 2026-11-30 → 2026-11-29T15:00Z */
+export const kstStartKey = (date: string) => new Date(Date.parse(`${date}T00:00:00+09:00`)).toISOString().slice(0, 13) + ':00Z';
 
 function sellRow(db: DatabaseSync, t: LiveTrade, px: number, reason: string, at: string) {
   const value = t.qty * px * (1 - fee);
@@ -61,24 +63,25 @@ function savePrices(db: DatabaseSync, prices: Map<string, number>, at: string) {
 export type CloseLog = { skipped?: string; barDate?: string; sells: number; buys: number; picks: number; ms: number };
 
 /**
- * 일봉 마감 처리 (하루 한 번, 같은 마감 봉은 다시 처리하지 않음). DB에 마감 봉(어제 UTC)이 들어온 뒤 호출.
+ * 1시간봉 마감 처리 (매시 한 번, 같은 마감 봉은 다시 처리하지 않음). DB에 직전 1시간봉이 들어온 뒤 호출.
  * 판단·신호는 마감 봉까지의 데이터로, 체결은 지금 업비트 현재가로.
  */
-export async function dailyClose(path?: string): Promise<CloseLog> {
+export async function hourClose(path?: string): Promise<CloseLog> {
   const t0 = Date.now();
   const log: CloseLog = { sells: 0, buys: 0, picks: 0, ms: 0 };
   const db = openDb(path);
   try {
     ensureLive(db);
-    const tradeDate = utcToday(); // 지금 진행 중인 일봉 = 오늘 산 거래의 entry_bar
-    const barDate = (db.prepare('SELECT MAX(date) AS d FROM candles').get() as { d: string }).d;
-    if (barDate !== addDays(tradeDate, -1)) return { ...log, skipped: `마감 봉 ${addDays(tradeDate, -1)}이 아직 수집 안 됨 (DB ${barDate})`, ms: Date.now() - t0 };
+    const tradeDate = currentHour(); // 지금 진행 중인 1시간봉 = 이번에 산 거래의 entry_bar
+    const want = hourKey(Date.now() - 3_600_000);
+    const barDate = (db.prepare("SELECT MAX(date) AS d FROM candles_1h WHERE market = 'KRW-BTC'").get() as { d: string | null }).d;
+    if (barDate !== want) return { ...log, skipped: `마감 봉 ${want}이 아직 수집 안 됨 (DB ${barDate})`, ms: Date.now() - t0 };
     if (meta(db, 'live_last_close') === barDate) return { ...log, skipped: `${barDate} 마감은 이미 처리함`, ms: Date.now() - t0 };
     const leagueStart = getLeagueStart(db);
-    if (leagueStart && leagueStart > tradeDate) return { ...log, skipped: `매매 시작일 ${leagueStart} 전`, ms: Date.now() - t0 };
+    if (leagueStart && tradeDate < kstStartKey(leagueStart)) return { ...log, skipped: `매매 시작일 ${leagueStart} 전`, ms: Date.now() - t0 };
 
     const invs = loadInvestors(db).filter((x) => !x.retired && 'metric' in x.judgment);
-    const u = loadUniverse();
+    const u = loadUniverse1h();
     const stats = loadTechniqueStats();
     const perf = prefixer(stats);
     const byMarket = new Map(u.series.map((s) => [s.market, s]));
@@ -107,9 +110,17 @@ export async function dailyClose(path?: string): Promise<CloseLog> {
       }
       return sigMemo.get(key)!;
     };
+    // 투자자마다 다시 고르는 주기(매일·매주)가 되면 새로 고르고, 아니면 지난번 고른 기법을 그대로
+    const lastPick = new Map((db.prepare('SELECT p.investor_id, p.date, p.techs FROM league_picks p JOIN (SELECT investor_id, MAX(date) d FROM league_picks GROUP BY investor_id) m ON m.investor_id = p.investor_id AND m.d = p.date').all() as { investor_id: number; date: string; techs: string }[]).map((r) => [r.investor_id, r]));
+    const byKey = new Map(stats.map((st, k) => [st.key, k]));
+    const fresh = new Set<number>();
     for (const inv of invs) {
-      const ch = choose(inv.judgment, stats, perf, tradeDate);
-      const pick: Pick = { from: tradeDate, techs: ch.map((c) => ({ key: stats[c.k].key, tech: stats[c.k].tech, n: c.n, win: c.win, mean: c.mean })) };
+      const prev = lastPick.get(inv.id);
+      const due = !prev || (Date.parse(tradeDate) - Date.parse(prev.date)) / 86_400_000 >= inv.judgment.every;
+      const ch = due ? choose(inv.judgment, stats, perf, tradeDate)
+        : (JSON.parse(prev!.techs) as string[]).map((k) => byKey.get(k)).filter((k): k is number => k != null).map((k) => ({ k, n: stats[k].n, win: stats[k].win ?? 0, mean: stats[k].mean ?? 0 }));
+      if (due) fresh.add(inv.id);
+      const pick: Pick = { from: due ? tradeDate : prev!.date, techs: ch.map((c) => ({ key: stats[c.k].key, tech: stats[c.k].tech, n: c.n, win: c.win, mean: c.mean })) };
       picks.set(inv.id, pick);
       const list: { market: string; rank: number; tech: string; exit: InvestorExit; adv: number }[] = [];
       pick.techs.forEach((t, rank) => {
@@ -131,16 +142,16 @@ export async function dailyClose(path?: string): Promise<CloseLog> {
 
     db.exec('BEGIN IMMEDIATE');
     savePrices(db, price, now);
-    // 3) 마감 기준 매도: 보유 기간 끝 / 익절·손절 기법의 최대 보유일 / 종가가 20일선 아래
+    // 3) 마감 기준 매도: 보유 시간 끝 / 익절·손절 기법의 최대 보유 시간 / 종가가 20시간선 아래
     const soldToday = new Map<number, Set<string>>();
     for (const t of open) {
       const exit = JSON.parse(t.exit) as InvestorExit, s = byMarket.get(t.market), p = price.get(t.market);
       if (!s || p == null) continue;
-      const held = (Date.parse(barDate) - Date.parse(t.entry_bar)) / 86_400_000;
+      const held = (Date.parse(barDate) - Date.parse(t.entry_bar)) / 3_600_000; // 산 봉부터 마감 봉까지 시간
       const j = s.bars.length - 1;
-      const reason = exit.kind === 'hold' && held >= exit.days ? `${exit.days}일 보유 끝`
-        : exit.kind === 'tpsl' && held >= TPSL_MAX_DAYS ? `${TPSL_MAX_DAYS}일 지나 정리`
-        : exit.kind === 'ma20' && s.bars[j].date === barDate && exitSignal(s, j) ? '종가가 20일선 아래' : null;
+      const reason = exit.kind === 'hold' && held >= exit.hours ? `${exit.hours}시간 보유 끝`
+        : exit.kind === 'tpsl' && held >= TPSL_MAX_HOURS ? `${TPSL_MAX_HOURS}시간 지나 정리`
+        : exit.kind === 'ma20' && s.bars[j].date === barDate && exitSignal(s, j) ? '종가가 20시간선 아래' : null;
       if (!reason) continue;
       sellRow(db, t, p * (1 - t.slip), reason, now);
       (soldToday.get(t.investor_id) ?? soldToday.set(t.investor_id, new Set()).get(t.investor_id)!).add(t.market);
@@ -152,8 +163,7 @@ export async function dailyClose(path?: string): Promise<CloseLog> {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
     const savePick = db.prepare('INSERT OR REPLACE INTO league_picks (date, investor_id, techs) VALUES (?, ?, ?)');
     for (const inv of invs) {
-      savePick.run(tradeDate, inv.id, JSON.stringify(picks.get(inv.id)!.techs.map((t) => t.key)));
-      log.picks++;
+      if (fresh.has(inv.id)) { savePick.run(tradeDate, inv.id, JSON.stringify(picks.get(inv.id)!.techs.map((t) => t.key))); log.picks++; }
       const mine = all.filter((t) => t.investor_id === inv.id);
       const held = mine.filter((t) => t.exit_at == null);
       let cash = CAPITAL - mine.reduce((a, t) => a + t.stake, 0) + mine.reduce((a, t) => a + (t.value ?? 0), 0);
@@ -232,7 +242,7 @@ export function loadLiveAccounts(start: (id: number) => string): { accounts: Map
     const accounts = new Map<number, Account>();
     for (const id of ids) {
       const st = start(id);
-      const mine = trades.filter((t) => t.investor_id === id && t.entry_bar >= st);
+      const mine = trades.filter((t) => t.investor_id === id && t.entry_bar >= kstStartKey(st));
       const at: AcctTrade[] = mine.map((t) => {
         const value = t.value ?? t.qty * (px.get(t.market) ?? t.base_price) * (1 - t.slip) * (1 - fee);
         return {
@@ -243,7 +253,7 @@ export function loadLiveAccounts(start: (id: number) => string): { accounts: Map
       });
       const cash = CAPITAL - mine.reduce((a, t) => a + t.stake, 0) + mine.reduce((a, t) => a + (t.value ?? 0), 0);
       const equity = cash + at.filter((t) => !t.exitDate).reduce((a, t) => a + t.value, 0);
-      const curve = eq.filter((e) => e.investor_id === id && e.at.slice(0, 10) >= st).map((e) => ({ date: e.at.slice(0, 16).replace('T', ' '), v: e.equity }));
+      const curve = eq.filter((e) => e.investor_id === id && e.at >= kstStartKey(st)).map((e) => ({ date: e.at.slice(0, 16).replace('T', ' '), v: e.equity }));
       let peak = CAPITAL, mdd = 0;
       for (const p of [...curve.map((c) => c.v), equity]) { peak = Math.max(peak, p); mdd = Math.min(mdd, p / peak - 1); }
       const rets = at.filter((t) => t.exitDate).map((t) => t.ret).sort((a, b) => a - b);

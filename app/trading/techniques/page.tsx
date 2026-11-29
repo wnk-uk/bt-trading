@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { CATALOG, computeLeague, describeTech, exitKindLabel, loadTechniqueStats, signalGroup, type TechniqueStat } from "../../../lib/investors.mts";
-import { SIGNAL_GROUPS, SIGNAL_SPLIT } from "../../../lib/signals.mts";
+import { SIGNAL_GROUPS } from "../../../lib/signals.mts";
 import { Chip } from "../../components/ui";
 import Term from "../../components/Term";
 import { diffClass, pct, pp } from "../../guide/fmt";
@@ -12,12 +12,11 @@ const td = "px-3 py-2 text-right";
 const thMinor = `${th} hidden md:table-cell`, tdMinor = `${td} hidden md:table-cell`;
 const SHOW = 100;
 const MIN_N = [0, 30, 100, 300];
-const since = SIGNAL_SPLIT.slice(0, 4);
 
 const SORTS = {
   win: { label: "전체 승률", get: (t: TechniqueStat) => t.win },
-  test: { label: `${since}~ 승률`, get: (t: TechniqueStat) => t.test_win },
-  recent: { label: "최근 2년 승률", get: (t: TechniqueStat) => t.recent_win },
+  test: { label: "최근 3개월 승률", get: (t: TechniqueStat) => t.test_win },
+  recent: { label: "최근 1개월 승률", get: (t: TechniqueStat) => t.recent_win },
   mean: { label: "거래당 수익", get: (t: TechniqueStat) => t.mean },
 } as const;
 type SortKey = keyof typeof SORTS;
@@ -50,8 +49,8 @@ export default async function TechniquesPage({ searchParams }: { searchParams: P
       <div>
         <h1 className="text-[1.75rem] font-semibold tracking-tight">매매 기법 {CATALOG.length.toLocaleString()}개</h1>
         <p className="mt-2 max-w-[75ch] text-sm text-muted-foreground">
-          매매 기법 = <b className="text-foreground">언제 살지</b>(<Link href="/guide" className="underline">차트 신호</Link> 34개) × <b className="text-foreground">언제 팔지</b>(정해진 기간 보유 5가지 · 목표 이익/손절선 25가지 · 20일선 이탈 1가지) × <b className="text-foreground">BTC 조건</b>(2가지).
-          가상 투자자들은 각자의 판단으로 이 중에서 기법을 골라 매매합니다. 아래 성적은 <Term k="sim">과거</Term> 전 종목에서 자금 제한 없이 모든 신호를 샀을 때이고, 수수료·슬리피지를 뺐습니다.
+          매매 기법 = <b className="text-foreground">언제 살지</b>(<Link href="/guide" className="underline">차트 신호</Link> 34개) × <b className="text-foreground">언제 팔지</b>(정해진 시간 보유 5가지 · 목표 이익/손절선 25가지 · 20시간선 이탈 1가지) × <b className="text-foreground">BTC 조건</b>(2가지).
+          가상 투자자들은 각자의 판단으로 이 중에서 기법을 골라 매매합니다. 신호는 모두 <b className="text-foreground">1시간봉</b>으로 판정합니다(차트 가이드의 &ldquo;20일선&rdquo;은 여기서 20시간선). 아래 성적은 <Term k="sim">과거</Term> 1년 전 종목 1시간봉에서 자금 제한 없이 모든 신호를 샀을 때이고, 수수료·슬리피지를 뺐습니다.
         </p>
       </div>
 
@@ -81,8 +80,8 @@ export default async function TechniquesPage({ searchParams }: { searchParams: P
               <tr>
                 <th className="px-3 py-2.5 text-left font-medium">매매 기법</th>
                 <th className={th}><Term k="winrate">전체 승률</Term><div className="font-normal">거래 수</div></th>
-                <th className={th}>{since}~ 승률</th>
-                <th className={thMinor}>최근 2년 승률</th>
+                <th className={th}>최근 3개월 승률</th>
+                <th className={thMinor}>최근 1개월 승률</th>
                 <th className={thMinor}><Term k="expectancy">거래당</Term><div className="font-normal">전체</div></th>
                 <th className={thMinor}>지금 고른 투자자</th>
               </tr>
@@ -108,7 +107,7 @@ export default async function TechniquesPage({ searchParams }: { searchParams: P
             </tbody>
           </table>
         </div>
-        <p className="text-xs text-muted-foreground">기법을 {CATALOG.length.toLocaleString()}개나 비교하면 우연히 좋아 보이는 기법이 반드시 섞입니다. 전체·{since}~·최근 2년 승률이 모두 비슷하게 높은지 같이 보세요. 실제로 통하는지는 투자자의 실시간 성적으로 판정합니다.</p>
+        <p className="text-xs text-muted-foreground">기법을 {CATALOG.length.toLocaleString()}개나 비교하면 우연히 좋아 보이는 기법이 반드시 섞입니다. 전체·최근 3개월·최근 1개월 승률이 모두 비슷하게 높은지 같이 보세요. 실제로 통하는지는 투자자의 실시간 성적으로 판정합니다.</p>
       </section>
     </div>
   );
