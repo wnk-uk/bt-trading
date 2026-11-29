@@ -2,7 +2,8 @@ import CandleChart, { type ChartLevel, type ChartLine, type ChartMark, type Char
 import type { ChartSignal, Ctx } from "../../lib/signals.mts";
 
 // 차트 신호를 차트 위에 그린다: 판정에 쓴 선·구간(박스 등)·보조지표·신호 캔들 강조. 실제 예시와 시나리오 그림이 같이 쓴다.
-export const SIG_COLOR = { signal: "#0ea5e9", entry: "#10b981", zone: "#a855f7", level: "#a855f7", end: "#a1a1aa" };
+// 신호 캔들·추세선 = 잉크색 (빨강 양봉·파랑 음봉과 겹치지 않게), 진입 = 실시간과 같은 청록
+export const SIG_COLOR = { signal: "var(--foreground)", entry: "var(--info)", zone: "#a855f7", level: "#a855f7", end: "#a1a1aa" };
 
 export default function SignalChart({ sg, x, i, from, to, bare = false, marks = [], levels = [] }: {
   sg: ChartSignal; x: Ctx; i: number; from: number; to: number; bare?: boolean; marks?: ChartMark[]; levels?: ChartLevel[];
@@ -23,7 +24,7 @@ export default function SignalChart({ sg, x, i, from, to, bare = false, marks = 
     : undefined;
   const span = sg.key === "bull-engulfing" || sg.key === "bull-harami" ? 2 : sg.key === "morning-star" || sg.key === "three-soldiers" ? 3 : 1;
   const highlight = Array.from({ length: span }, (_, k) => i - k - from);
-  const segments = (sg.segments?.(x, i) ?? []).map((g) => ({ ...g, from: g.from - from, to: g.to - from, color: "#0ea5e9" }));
+  const segments = (sg.segments?.(x, i) ?? []).map((g) => ({ ...g, from: g.from - from, to: g.to - from, color: SIG_COLOR.signal }));
   return (
     <CandleChart
       bars={sl(x.s.bars)}
@@ -45,12 +46,12 @@ export default function SignalChart({ sg, x, i, from, to, bare = false, marks = 
 export function SignalLegend({ sg }: { sg: ChartSignal }) {
   return (
     <>
-      <span><span className="text-amber-500">━</span> 20일선</span>
-      <span><span className="text-indigo-500">━</span> 50일선</span>
+      <span><span style={{ color: "#f59e0b" }}>━</span> 20일선</span>
+      <span><span style={{ color: "#6366f1" }}>━</span> 50일선</span>
       {sg.overlay?.includes("sma200") && <span><span style={{ color: "#ec4899" }}>━</span> 200일선</span>}
       {sg.overlay?.includes("sma5") && <span><span style={{ color: "#06b6d4" }}>━</span> 5일선</span>}
       {sg.overlay?.includes("ichimoku") && <span><span style={{ color: "#22c55e" }}>┅</span>/<span style={{ color: "#ef4444" }}>┅</span> 구름 (선행스팬 A/B) · <span style={{ color: "#0ea5e9" }}>━</span> 전환선 · <span style={{ color: "#a16207" }}>━</span> 기준선</span>}
-      {sg.segments && <span><span style={{ color: "#0ea5e9" }}>╱</span> 추세선</span>}
+      {sg.segments && <span><span style={{ color: SIG_COLOR.signal }}>╱</span> 추세선</span>}
       {sg.overlay?.includes("bb") && <span><span style={{ color: "#94a3b8" }}>┅</span> 볼린저밴드 (20일선 ± 2σ)</span>}
       {sg.zones && <span><span style={{ color: SIG_COLOR.zone }}>▨</span> 판정 구간</span>}
       <span><span style={{ color: SIG_COLOR.signal }}>▢</span> 신호 캔들</span>

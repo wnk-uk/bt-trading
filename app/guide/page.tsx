@@ -2,7 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { getSignalStudy, hStats, HORIZONS, SIGNAL_GROUPS, SIGNAL_MIN_ADV, SIGNAL_SPLIT, SIGNALS, COOLDOWN } from "../../lib/signals.mts";
 import { getUniverse } from "../../lib/techniques.mts";
-import { eok } from "../components/ui";
+import { eok, WinScale } from "../components/ui";
 import { buildScenario } from "../../lib/scenarios.mts";
 import SignalChart, { SIG_COLOR } from "./SignalChart";
 import { diffClass, pct, pp, ptp } from "./fmt";
@@ -20,32 +20,32 @@ export default async function GuidePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">차트 가이드</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <h1 className="text-[1.75rem] font-semibold tracking-tight">차트 가이드</h1>
+        <p className="mt-1 max-w-[72ch] text-sm text-muted-foreground">
           차트 분석에서 많이 쓰는 기법을 &ldquo;차트에서 어떻게 보이는지&rdquo;로 설명하고, 업비트 원화마켓 전 종목 일봉에서 그 모양이 나온 뒤 실제로 어떻게 움직였는지를 함께 보여줍니다.
           신호일 종가로 판정 → 다음 날 시가에 샀다고 가정, 수수료·슬리피지 포함, 기준일 {asOf}. 매매 기법(익절·손절이 붙은 완성된 방식)이 아니라 <b>재료가 되는 신호 하나씩</b>입니다.
         </p>
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-4 text-sm">
-        <div className="font-semibold">읽는 법 — 기준선과 비교</div>
+      <div className="rounded-md border border-border bg-card p-4 text-sm">
+        <div className="font-semibold">기준선과 비교해서 읽기</div>
         <p className="mt-1 text-muted-foreground ">
           코인은 비용을 빼면 &ldquo;아무 날이나 사도&rdquo; 승률이 50%보다 낮습니다. 그래서 신호의 가치는 <b>기준선(같은 유동성 조건에서 아무 날이나 샀을 때)</b>보다 나은지로 봅니다.
           기준선: 10일 보유 승률 <b>{pct(base.win)}</b> · 평균 {pp(base.mean)} (2023~ 검증 구간 {pct(baseTest.win)} · {pp(baseTest.mean)}).
-          카드의 &ldquo;차이&rdquo;가 플러스면 기준선보다 나았다는 뜻입니다.
+          카드의 눈금에서 점선은 기준선, 실선은 50%입니다. 빨간 막대는 기준선보다 나았고 파란 막대는 못했다는 뜻입니다.
         </p>
       </div>
 
       {SIGNAL_GROUPS.map((g) => (
         <section key={g} className="space-y-3">
-          <h2 className="text-sm font-semibold text-muted-foreground">{g}</h2>
+          <h2 className="text-lg font-semibold tracking-tight">{g}</h2>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {SIGNALS.filter((s) => s.group === g).map((sg) => {
               const outs = st.byKey.get(sg.key)!;
               const all = hStats(outs, H10);
               const test = hStats(outs.filter((o) => o.date >= SIGNAL_SPLIT), H10);
               return (
-                <Link key={sg.key} href={`/guide/${sg.key}`} className="block rounded-xl border border-border bg-card p-4 transition-colors hover:border-ring hover:shadow-md">
+                <Link key={sg.key} href={`/guide/${sg.key}`} className="block rounded-md border border-border bg-card p-4 transition-colors hover:border-ring">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="font-semibold">{sg.name}</span>
                     <span className="tabular text-xs text-muted-foreground">{outs.length.toLocaleString()}회</span>
@@ -54,24 +54,24 @@ export default async function GuidePage() {
                     const sc = buildScenario(sg.key);
                     if (!sc || sc.signalAt == null) return null;
                     return (
-                      <div className="mt-2 overflow-hidden rounded-lg border bg-card">
+                      <div className="mt-2 overflow-hidden rounded-sm border bg-card">
                         <SignalChart sg={sg} x={sc.ctx} i={sc.signalAt} from={sc.show[0]} to={sc.show[1]} bare marks={[{ i: sc.signalAt - sc.show[0], label: sc.signalLabel, color: SIG_COLOR.signal }]} />
                       </div>
                     );
                   })()}
                   <p className="mt-2 text-sm text-muted-foreground">{sg.chart}</p>
-                  <div className="tabular mt-3 grid grid-cols-2 gap-2 text-xs">
-                    <div className="rounded-lg bg-muted px-3 py-2">
-                      <div className="text-muted-foreground">10일 보유 · 전체</div>
-                      <div><b>승률 {pct(all?.win)}</b> <span className={diffClass(all ? all.win - base.win : null)}>({ptp(all ? all.win - base.win : null)})</span></div>
-                      <div className="text-muted-foreground">평균 {pp(all?.mean)}</div>
-                    </div>
-                    <div className="rounded-lg bg-muted px-3 py-2">
-                      <div className="text-muted-foreground">10일 보유 · 2023~ 검증</div>
-                      <div><b>승률 {pct(test?.win)}</b> <span className={diffClass(test ? test.win - baseTest.win : null)}>({ptp(test ? test.win - baseTest.win : null)})</span></div>
-                      <div className="text-muted-foreground">평균 {pp(test?.mean)}</div>
-                    </div>
-                  </div>
+                  <dl className="tabular mt-3 space-y-1.5 border-t pt-3 text-sm">
+                    {([["전체", all, base], ["2023~ 검증", test, baseTest]] as const).map(([label, h, b]) => (
+                      <div key={label} className="grid grid-cols-[7.5rem_auto_1fr] items-center gap-3">
+                        <dt className="text-xs whitespace-nowrap text-muted-foreground">10일 · {label}</dt>
+                        <WinScale win={h?.win} base={b.win} min={0.2} max={0.6} />
+                        <dd className="whitespace-nowrap">
+                          <b className="font-semibold">{pct(h?.win)}</b> <span className={`text-xs ${diffClass(h ? h.win - b.win : null)}`}>{ptp(h ? h.win - b.win : null)}</span>
+                          <span className="ml-2 text-xs text-muted-foreground">평균 {pp(h?.mean)}</span>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
                 </Link>
               );
             })}

@@ -20,7 +20,7 @@ export const retClass = (x: number | null) =>
 
 export function Stat({ label, value, sub, cls = '' }: { label: string; value: React.ReactNode; sub?: React.ReactNode; cls?: string }) {
   return (
-    <div className="rounded-xl border bg-card p-4 shadow-sm">
+    <div className="rounded-md border bg-card p-4">
       <div className="text-sm font-medium text-muted-foreground">{label}</div>
       <div className={`tabular mt-1.5 text-2xl font-semibold tracking-tight ${cls}`}>{value}</div>
       {sub && <div className="tabular mt-1 text-xs leading-relaxed text-muted-foreground">{sub}</div>}
@@ -35,9 +35,9 @@ export function Chip({ href, on, title, size = 'md', children }: { href: string;
       href={href}
       title={title}
       className={cn(
-        'inline-flex items-center gap-1 rounded-md border font-medium whitespace-nowrap transition-colors select-none',
+        'inline-flex items-center gap-1 rounded-sm border font-medium whitespace-nowrap transition-colors select-none',
         size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-3 py-1.5 text-sm',
-        on ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:bg-accent',
+        on ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:border-ring',
       )}
     >
       {children}
@@ -48,7 +48,7 @@ export function Chip({ href, on, title, size = 'md', children }: { href: string;
 /** 섹션 카드 (제목 + 내용). */
 export function Panel({ title, desc, right, className, children }: { title?: React.ReactNode; desc?: React.ReactNode; right?: React.ReactNode; className?: string; children: React.ReactNode }) {
   return (
-    <section className={cn('rounded-xl border bg-card shadow-sm', className)}>
+    <section className={cn('rounded-md border bg-card', className)}>
       {(title || right) && (
         <div className="flex flex-wrap items-end justify-between gap-2 border-b px-4 py-3">
           <div>
@@ -60,5 +60,28 @@ export function Panel({ title, desc, right, className, children }: { title?: Rea
       )}
       {children}
     </section>
+  );
+}
+
+/**
+ * 승률 눈금: 기준선(아무 날이나 샀을 때)에서 이 승률까지를 막대로, 50%는 실선 눈금으로.
+ * 막대가 오른쪽(빨강)이면 기준선보다 나음, 왼쪽(파랑)이면 못함. 점이 50% 선을 넘어야 "이긴 날이 더 많음".
+ */
+export function WinScale({ win, base, min = 0.2, max = 0.6, className }: { win: number | null | undefined; base?: number; min?: number; max?: number; className?: string }) {
+  const at = (v: number) => `${(Math.min(max, Math.max(min, v)) - min) / (max - min) * 100}%`;
+  const half = 0.5 >= min && 0.5 <= max;
+  return (
+    <span aria-hidden className={cn('relative inline-block h-3.5 w-28 align-middle', className)}>
+      <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border" />
+      {half && <span className="absolute inset-y-0 w-px bg-foreground/55" style={{ left: at(0.5) }} />}
+      {base != null && <span className="absolute inset-y-0.5 w-0 border-l border-dashed border-muted-foreground" style={{ left: at(base) }} />}
+      {win != null && base != null && (
+        <span
+          className={cn('absolute top-1/2 h-1.5 -translate-y-1/2', win >= base ? 'bg-up/45' : 'bg-down/45')}
+          style={win >= base ? { left: at(base), right: `calc(100% - ${at(win)})` } : { left: at(win), right: `calc(100% - ${at(base)})` }}
+        />
+      )}
+      {win != null && <span className={cn('absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full', base == null ? 'bg-foreground' : win >= base ? 'bg-up' : 'bg-down')} style={{ left: at(win) }} />}
+    </span>
   );
 }

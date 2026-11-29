@@ -5,16 +5,16 @@ import { getSignalStudy, hStats, HORIZONS, signalPeriods, SIGNALS, touchStats, T
 import { getUniverse } from "../../../lib/techniques.mts";
 import { buildScenario } from "../../../lib/scenarios.mts";
 import SignalChart, { SIG_COLOR, SignalLegend } from "../SignalChart";
-import { Chip, krw } from "../../components/ui";
+import { Chip, krw, WinScale } from "../../components/ui";
 import { diffBg, diffClass, pct, pp, ptp } from "../fmt";
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-const C = { tp: "#10b981", sl: "#f43f5e" };
+const C = { tp: "var(--up)", sl: "var(--down)" };
 
 function Box({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border bg-card p-4 shadow-sm">
-      <h2 className="font-semibold">{title}</h2>
+    <section className="rounded-md border bg-card p-4">
+      <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
       <div className="mt-2 text-sm text-foreground">{children}</div>
     </section>
   );
@@ -78,7 +78,7 @@ export default async function SignalGuidePage({ params, searchParams }: PageProp
   if (sc && sc.signalAt != null) {
     const [from, to] = sc.show;
     scenario = (
-      <section className="grid gap-4 rounded-xl border bg-card p-4 shadow-sm lg:grid-cols-[3fr_2fr]">
+      <section className="grid gap-4 rounded-md border bg-card p-4 lg:grid-cols-[3fr_2fr]">
         <div>
           <SignalChart
             sg={sg} x={sc.ctx} i={sc.signalAt} from={from} to={to} bare
@@ -90,8 +90,8 @@ export default async function SignalGuidePage({ params, searchParams }: PageProp
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs text-muted-foreground"><SignalLegend sg={sg} /></div>
         </div>
         <div>
-          <div className="text-xs font-semibold tracking-wide text-info">시나리오 (이상적인 모양)</div>
-          <h2 className="mt-1 text-lg font-semibold">차트에서 이렇게 나타납니다</h2>
+          <h2 className="text-lg font-semibold tracking-tight">차트에서 이렇게 나타납니다</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">이상적인 모양을 순서대로 그린 시나리오입니다.</p>
           <ol className="mt-3 space-y-3">
             {sc.steps.map((t, k) => (
               <li key={t} className="flex gap-3">
@@ -116,14 +116,15 @@ export default async function SignalGuidePage({ params, searchParams }: PageProp
     <div className="space-y-6">
       <div className="text-sm text-muted-foreground"><Link href="/guide" className="hover:underline">차트 가이드</Link> / {sg.group}</div>
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">{sg.name}</h1>
-        <p className="mt-1 text-muted-foreground ">{sg.chart}</p>
+        <h1 className="text-[1.75rem] font-semibold tracking-tight">{sg.name}</h1>
+        <p className="mt-1 max-w-[72ch] text-muted-foreground">{sg.chart}</p>
       </div>
 
       {scenario}
 
-      <section className="rounded-xl border bg-card p-4 shadow-sm">
-        <div className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground">실제 예시 · 업비트 일봉 (아래 &lsquo;최근 신호&rsquo;에서 다른 예시 선택)</div>
+      <section className="rounded-md border bg-card p-4">
+        <h2 className="text-lg font-semibold tracking-tight">실제 예시</h2>
+        <p className="mb-3 mt-0.5 text-sm text-muted-foreground">업비트 일봉입니다. 아래 최근 신호 표에서 다른 예시를 고를 수 있습니다.</p>
         {chart}
       </section>
 
@@ -141,8 +142,8 @@ export default async function SignalGuidePage({ params, searchParams }: PageProp
       </div>
 
       <section className="space-y-2">
-        <h2 className="font-semibold">보유 기간별 결과 (전체 기간)</h2>
-        <div className="overflow-x-auto rounded-xl border bg-card shadow-sm">
+        <h2 className="text-lg font-semibold tracking-tight">보유 기간별 결과 <span className="text-sm font-normal text-muted-foreground">전체 기간</span></h2>
+        <div className="overflow-x-auto rounded-md border bg-card">
           <table className="tabular w-full whitespace-nowrap text-sm">
             <thead className="border-b border-border text-xs text-muted-foreground ">
               <tr>
@@ -159,7 +160,7 @@ export default async function SignalGuidePage({ params, searchParams }: PageProp
                   <tr key={hh} className={`border-b border-border/60 last:border-0  ${hh === h ? "font-semibold" : ""}`}>
                     <td className="px-3 py-1.5"><Link href={`/guide/${sg.key}?h=${hh}`} className="hover:underline">{hh}일 뒤 종가</Link></td>
                     <td className={td}>{s?.n.toLocaleString() ?? 0}</td>
-                    <td className={td}>{pct(s?.win)}</td>
+                    <td className={td}><span className="inline-flex items-center gap-3">{b && <WinScale win={s?.win} base={b.win} className="hidden md:inline-block" />}<span className="w-12">{pct(s?.win)}</span></span></td>
                     <td className={`${td} text-muted-foreground`}>{pct(b?.win)}</td>
                     <td className={`${td} ${diffClass(d)}`} style={diffBg(d, 0.1)}>{ptp(d)}</td>
                     <td className={`${td} ${diffClass(s?.mean)}`}>{pp(s?.mean, 2)}</td>
@@ -175,7 +176,7 @@ export default async function SignalGuidePage({ params, searchParams }: PageProp
                 <td className={td} title="익절선(+10%)에 먼저 닿은 비율">{pct(tS?.tp)}</td>
                 <td className={`${td} text-muted-foreground`}>{pct(tB?.tp)}</td>
                 <td className={`${td} ${diffClass(tS && tB ? tS.tp - tB.tp : null)}`} style={diffBg(tS && tB ? tS.tp - tB.tp : null, 0.1)}>{ptp(tS && tB ? tS.tp - tB.tp : null)}</td>
-                <td colSpan={4} className="px-3 py-1.5 text-left text-xs text-muted-foreground">
+                <td colSpan={4} className="min-w-72 px-3 py-1.5 text-left text-xs whitespace-normal text-muted-foreground">
                   손절선 먼저 {pct(tS?.sl)} · 둘 다 안 닿음 {pct(tS?.none)} · {TOUCH_DAYS}일 안 최대 상승폭 중앙값 {pp(tS?.mfe)} / 최대 하락폭 중앙값 {pp(tS?.mae)}
                 </td>
               </tr>
@@ -186,12 +187,12 @@ export default async function SignalGuidePage({ params, searchParams }: PageProp
 
       <section className="space-y-2">
         <div className="flex flex-wrap items-baseline gap-2">
-          <h2 className="font-semibold">기간별 결과 · {h}일 보유</h2>
+          <h2 className="text-lg font-semibold tracking-tight">기간별 결과 <span className="text-sm font-normal text-muted-foreground">{h}일 보유</span></h2>
           {HORIZONS.map((hh) => (
             <Chip key={hh} href={`/guide/${sg.key}?h=${hh}`} on={hh === h} size="sm">{hh}일</Chip>
           ))}
         </div>
-        <div className="overflow-x-auto rounded-xl border bg-card shadow-sm">
+        <div className="overflow-x-auto rounded-md border bg-card">
           <table className="tabular w-full whitespace-nowrap text-sm">
             <thead className="border-b border-border text-xs text-muted-foreground ">
               <tr>
@@ -224,8 +225,8 @@ export default async function SignalGuidePage({ params, searchParams }: PageProp
       </section>
 
       <section className="space-y-2">
-        <h2 className="font-semibold">최근 신호 {Math.min(40, outs.length)}건</h2>
-        <div className="overflow-x-auto rounded-xl border bg-card shadow-sm">
+        <h2 className="text-lg font-semibold tracking-tight">최근 신호 {Math.min(40, outs.length)}건</h2>
+        <div className="overflow-x-auto rounded-md border bg-card">
           <table className="tabular w-full whitespace-nowrap text-sm">
             <thead className="border-b border-border text-xs text-muted-foreground ">
               <tr>
@@ -247,7 +248,7 @@ export default async function SignalGuidePage({ params, searchParams }: PageProp
                     <td className={td}>{krw(o.entry)}</td>
                     {o.ret.map((r, k) => <td key={k} className={`${td} ${diffClass(r)}`}>{pp(r)}</td>)}
                     <td className={`${td} ${o.touch === "tp" ? "text-up" : o.touch === "sl" ? "text-down" : "text-muted-foreground"}`}>{o.touch === "tp" ? "익절선" : o.touch === "sl" ? "손절선" : o.touch === "none" ? "없음" : "진행 중"}</td>
-                    <td className="px-3 py-1.5"><Link href={`/guide/${sg.key}?${new URLSearchParams({ m: o.market, d: o.date, ...(h !== 10 ? { h: String(h) } : {}) })}`} className="text-xs text-info hover:underline ">차트 →</Link></td>
+                    <td className="px-3 py-1.5"><Link href={`/guide/${sg.key}?${new URLSearchParams({ m: o.market, d: o.date, ...(h !== 10 ? { h: String(h) } : {}) })}`} className="text-xs text-info hover:underline ">차트 보기</Link></td>
                   </tr>
                 );
               })}

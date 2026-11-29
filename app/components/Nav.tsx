@@ -12,16 +12,17 @@ const ITEMS = [
 export default function Nav() {
   const path = usePathname();
   return (
-    <nav className="flex items-center gap-1">
+    <nav className="flex items-stretch gap-1 sm:gap-2">
       {ITEMS.map((it) => {
         const on = it.match.some((m) => path.startsWith(m));
         return (
           <Link
             key={it.href}
             href={it.href}
+            aria-current={on ? "page" : undefined}
             className={cn(
-              "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-              on ? "bg-secondary text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground",
+              "-mb-px flex items-center border-b-2 px-2 text-sm font-medium whitespace-nowrap transition-colors sm:px-3",
+              on ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
             {it.label}

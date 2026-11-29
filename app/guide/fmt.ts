@@ -7,8 +7,8 @@ export const diffClass = (x: number | null | undefined) =>
 /** 기준선 대비 차이를 배경 농도로 (scale = 이 차이에서 최대 농도). */
 export function diffBg(d: number | null | undefined, scale: number): React.CSSProperties | undefined {
   if (d == null || Math.abs(d) < 1e-9) return undefined;
-  const a = Math.min(1, Math.abs(d) / scale) * 0.35 + 0.04;
-  return { backgroundColor: d > 0 ? `rgb(16 185 129 / ${a})` : `rgb(244 63 94 / ${a})` };
+  const a = Math.min(1, Math.abs(d) / scale) * 0.2 + 0.03;
+  return { backgroundColor: `color-mix(in srgb, var(${d > 0 ? "--up" : "--down"}) ${Math.round(a * 100)}%, transparent)` };
 }
 /** 승률 차이 (%p). */
 export const ptp = (x: number | null | undefined, d = 1) => (x == null ? "—" : `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(d)}%p`);

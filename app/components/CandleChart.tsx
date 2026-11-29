@@ -7,7 +7,8 @@ const W = 1000, PH = 360, VH = 90, GAP = 18, PAD_B = 30;
 const FS = 17; // 글자 크기 (viewBox 단위 — 화면 폭에 맞춰 함께 커지고 작아짐)
 // 선 위 라벨이 캔들·격자와 겹쳐도 읽히도록 배경색 테두리 (paint-order)
 const halo = { paintOrder: 'stroke', stroke: 'var(--card)', strokeWidth: 5, strokeLinejoin: 'round' } as const;
-const UP = '#10b981', DOWN = '#f43f5e';
+// 양봉 빨강 · 음봉 파랑 (국내 관례, globals.css 토큰)
+const UP = 'var(--up)', DOWN = 'var(--down)';
 
 export type ChartMark = { i: number; label: string; color: string }; // 세로선 (셋업·신호·진입·청산)
 export type ChartLevel = { price: number; label: string; color: string }; // 가로 점선 (익절·손절·박스·청산선)
@@ -123,7 +124,7 @@ export default function CandleChart({ bars, sma20, sma50, marks = [], levels = [
         );
       })}
       {highlight.filter((i) => i >= 0 && i < n).map((i) => (
-        <rect key={`h${i}`} x={x(i) - bw / 2 - 6} y={y(bars[i].high) - 6} width={bw + 12} height={y(bars[i].low) - y(bars[i].high) + 12} fill="none" stroke="#0ea5e9" strokeWidth={2.5} rx={5} />
+        <rect key={`h${i}`} x={x(i) - bw / 2 - 6} y={y(bars[i].high) - 6} width={bw + 12} height={y(bars[i].low) - y(bars[i].high) + 12} fill="none" stroke="var(--foreground)" strokeWidth={2.5} rx={5} />
       ))}
 
       <path d={path(sma20, y)} fill="none" stroke="#f59e0b" strokeWidth={2.2} />

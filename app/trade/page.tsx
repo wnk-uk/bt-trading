@@ -14,11 +14,11 @@ import { BASE_STAKE, advTier, capTier, stakeFor } from "../../lib/sizing.mts";
 //   /trade?t=<기법>&m=<종목>&s=<신호일>   매매 히스토리의 과거 가상매매 거래
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-const TONE: Record<Tone, string> = { setup: "#a855f7", signal: "#0ea5e9", entry: "#10b981", exit: "#f43f5e", tp: "#10b981", sl: "#f43f5e", box: "#a855f7", stop: "#f59e0b" };
+const TONE: Record<Tone, string> = { setup: "#a855f7", signal: "var(--foreground)", entry: "var(--info)", exit: "var(--muted-foreground)", tp: "var(--up)", sl: "var(--down)", box: "#a855f7", stop: "#f59e0b" };
 
 function Checks({ title, date, checks }: { title: string; date: string | null; checks: Check[] }) {
   return (
-    <div className="rounded-xl border bg-card p-4 shadow-sm">
+    <div className="rounded-md border bg-card p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="font-semibold">{title}</span>
         {date && <span className="tabular text-xs text-muted-foreground">{date} 종가 기준</span>}
@@ -28,7 +28,7 @@ function Checks({ title, date, checks }: { title: string; date: string | null; c
           <tbody>
             {checks.map((c) => (
               <tr key={c.label} className="border-t border-border/60 align-top ">
-                <td className="w-6 py-1.5">{c.pass == null ? <span className="text-muted-foreground">·</span> : c.pass ? <span className="text-up">✓</span> : <span className="text-down">✗</span>}</td>
+                <td className="w-6 py-1.5">{c.pass == null ? <span className="text-muted-foreground">·</span> : c.pass ? <span className="text-info">✓</span> : <span className="text-warn">✗</span>}</td>
                 <td className="py-1.5 pr-3 whitespace-nowrap text-muted-foreground">{c.label}</td>
                 <td className="py-1.5 pr-3">{c.value}</td>
                 <td className="py-1.5 text-xs text-muted-foreground">{c.rule}</td>
@@ -135,7 +135,7 @@ export default async function TradePage({ searchParams }: PageProps<"/trade">) {
           <div className="text-xs text-muted-foreground">
             {live ? <>실시간 가상매매 #{live.row.id} · {PAPER_LABEL[live.row.variant]}</> : <>과거 가상매매 · {t.name} ({STATUS_LABEL[t.status]})</>}
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">
+          <h1 className="text-[1.75rem] font-semibold tracking-tight">
             <Link href={`/history?m=${encodeURIComponent(market)}`} className="hover:underline" title="이 종목의 매매 히스토리">{names.get(market) ?? market}</Link>{" "}
             <span className="text-base font-normal text-muted-foreground">{market.replace("KRW-", "")}</span>
           </h1>
@@ -152,27 +152,27 @@ export default async function TradePage({ searchParams }: PageProps<"/trade">) {
         </div>
       </div>
 
-      <section className="rounded-xl border bg-card p-3 shadow-sm">
+      <section className="rounded-md border bg-card p-3">
         <CandleChart bars={bars} sma20={s.sma20.slice(from, to + 1)} sma50={s.sma50.slice(from, to + 1)} marks={marks} levels={levels} />
         <div className="mt-1 flex flex-wrap gap-4 px-1 text-xs text-muted-foreground">
-          <span><span className="text-amber-500">━</span> 20일선</span>
-          <span><span className="text-indigo-500">━</span> 50일선</span>
+          <span><span style={{ color: "#f59e0b" }}>━</span> 20일선</span>
+          <span><span style={{ color: "#6366f1" }}>━</span> 50일선</span>
           {ex.marks.map((m) => <span key={m.label}><span style={{ color: TONE[m.tone] }}>│</span> {m.label} {m.date}</span>)}
         </div>
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-4">
-          <h2 className="text-lg font-semibold">왜 샀나</h2>
+          <h2 className="text-lg font-semibold tracking-tight">왜 샀나</h2>
           {ex.setup && <Checks title="① 매집 셋업" date={ex.setup.date} checks={ex.setup.checks} />}
           <Checks title={ex.setup ? "② 진입 신호" : "진입 신호"} date={ex.entry.date} checks={ex.entry.checks} />
-          <h2 className="pt-2 text-lg font-semibold">왜 팔았나</h2>
+          <h2 className="pt-2 text-lg font-semibold tracking-tight">왜 팔았나</h2>
           <Checks title={ex.exit.title} date={ex.exit.date} checks={ex.exit.checks} />
         </div>
 
         <div className="space-y-4">
-          <h2 className="text-lg font-semibold">체결 · 비용 · 수익률</h2>
-          <div className="rounded-xl border bg-card p-4 shadow-sm">
+          <h2 className="text-lg font-semibold tracking-tight">체결 · 비용 · 수익률</h2>
+          <div className="rounded-md border bg-card p-4">
             <table className="tabular w-full text-sm">
               <tbody>
                 <Row label="매수 기준가" hint={entryDate ? `${entryDate} 시가` : "다음 날 시가"} value={entryPrice ? `${krw(entryPrice / (1 + slip))}원` : "—"} />
@@ -195,8 +195,8 @@ export default async function TradePage({ searchParams }: PageProps<"/trade">) {
             </table>
           </div>
 
-          <h2 className="pt-2 text-lg font-semibold">경과</h2>
-          <ol className="space-y-2 rounded-xl border border-border bg-card p-4 text-sm">
+          <h2 className="pt-2 text-lg font-semibold tracking-tight">경과</h2>
+          <ol className="space-y-2 rounded-md border border-border bg-card p-4 text-sm">
             {timeline.map((e, k) => (
               <li key={k} className="flex gap-3">
                 <span className="tabular shrink-0 text-muted-foreground">{e.date}</span>

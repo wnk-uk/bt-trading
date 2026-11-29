@@ -90,13 +90,13 @@ export default async function HistoryPage({ searchParams }: PageProps<"/history"
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">매매 히스토리</h1>
+        <h1 className="text-[1.75rem] font-semibold tracking-tight">매매 히스토리</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           모든 거래를 최신 신호순으로 나열합니다. 거래마다 어떤 선(가격)에 의해 진입해 어떤 선에서 익절·손절·청산했는지와 투입 이유를 함께 보여주고, 행을 누르면 조건별 수치·체결·비용 상세를 볼 수 있습니다. 수익률은 모두 비용(수수료 + 거래대금별 슬리피지) 차감 후, 기준일 {asOf}.
         </p>
       </div>
 
-      <div className="space-y-3 rounded-xl border bg-card p-4 shadow-sm">
+      <div className="space-y-3 rounded-md border bg-card p-4">
         {market && (
           <div className="flex flex-wrap items-center gap-2">
             <span className="w-14 shrink-0 text-sm font-medium text-muted-foreground">종목</span>
@@ -134,14 +134,14 @@ export default async function HistoryPage({ searchParams }: PageProps<"/history"
       </div>
 
       {tech && (
-        <section className="space-y-3 rounded-xl border bg-card p-4 shadow-sm">
+        <section className="space-y-3 rounded-md border bg-card p-4">
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-xs text-muted-foreground">{tech.group}</span>
             <span className="font-semibold">{tech.name}</span>
             <span className={`rounded px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[tech.status]}`}>{STATUS_LABEL[tech.status]}</span>
           </div>
           <ul className="list-disc pl-5 text-sm text-muted-foreground ">{tech.rule.map((r) => <li key={r}>{r}</li>)}</ul>
-          <p className="rounded-lg bg-muted px-3 py-2 text-sm ">{tech.verdict}</p>
+          <p className="rounded-sm bg-muted px-3 py-2 text-sm ">{tech.verdict}</p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <StatLine label="과거 · 학습 2017~2022 · 거래당 기대수익" s={summarize(asTrades(all.filter((r) => r.source === "sim" && r.techniqueKey === tech.key && r.signalDate < SPLIT)))} />
             <MoneyStat label="과거 · 학습 · 투입액 가중 수익률" rows={all.filter((r) => r.source === "sim" && r.techniqueKey === tech.key && r.signalDate < SPLIT)} />
@@ -159,7 +159,7 @@ export default async function HistoryPage({ searchParams }: PageProps<"/history"
           <MoneyStat label="투입액 가중 수익률 (청산 거래)" rows={filtered} />
         </div>
 
-        <div className="overflow-x-auto rounded-xl border bg-card shadow-sm">
+        <div className="overflow-x-auto rounded-md border bg-card">
           <table className="tabular w-full text-sm">
             <thead className="border-b bg-muted/50 text-xs font-medium text-muted-foreground">
               <tr>
@@ -207,7 +207,7 @@ export default async function HistoryPage({ searchParams }: PageProps<"/history"
                     <td className="hidden w-44 px-4 py-3 text-xs whitespace-nowrap lg:table-cell">
                       <div><span className="text-muted-foreground">매수 </span>{r.entryDate ? <>{r.entryDate} · <b className="font-medium">{krw(r.entryPrice!)}</b></> : <span className="text-info">진입 대기</span>}</div>
                       <div className="mt-1"><span className="text-muted-foreground">매도 </span>{r.closed ? <>{r.exitDate} · <b className="font-medium">{krw(r.exitPrice!)}</b></> : r.entryDate ? <span className="text-info">보유 중</span> : "—"}</div>
-                      <Link href={r.href} className="mt-2 inline-block font-medium text-info hover:underline">상세 · 차트 →</Link>
+                      <Link href={r.href} className="mt-2 inline-block font-medium text-info hover:underline">상세 보기</Link>
                     </td>
                   </tr>
                 );
@@ -220,9 +220,9 @@ export default async function HistoryPage({ searchParams }: PageProps<"/history"
         </div>
         {pages > 1 && (
           <div className="flex items-center justify-center gap-2 text-sm">
-            {page > 1 ? <Link href={href({ page: page - 1 })} className="rounded-md border bg-card px-3 py-1.5 font-medium select-none hover:bg-accent">← 이전</Link> : <span className="px-3 py-1.5 text-muted-foreground/40">← 이전</span>}
+            {page > 1 ? <Link href={href({ page: page - 1 })} className="rounded-md border bg-card px-3 py-1.5 font-medium select-none hover:bg-accent">이전</Link> : <span className="px-3 py-1.5 text-muted-foreground/40">이전</span>}
             <span className="tabular text-muted-foreground">{page} / {pages}</span>
-            {page < pages ? <Link href={href({ page: page + 1 })} className="rounded-md border bg-card px-3 py-1.5 font-medium select-none hover:bg-accent">다음 →</Link> : <span className="px-3 py-1.5 text-muted-foreground/40">다음 →</span>}
+            {page < pages ? <Link href={href({ page: page + 1 })} className="rounded-md border bg-card px-3 py-1.5 font-medium select-none hover:bg-accent">다음</Link> : <span className="px-3 py-1.5 text-muted-foreground/40">다음</span>}
           </div>
         )}
         <p className="text-xs text-muted-foreground">

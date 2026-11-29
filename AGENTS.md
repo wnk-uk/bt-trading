@@ -1,7 +1,11 @@
 <!-- BEGIN:nextjs-agent-rules -->
-# This is NOT the Next.js you know
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
 <!-- END:nextjs-agent-rules -->
 
 # BT (bitcoin trading) — 에이전트용 프로젝트 컨텍스트
@@ -35,10 +39,10 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - 사용자와는 한국어로 소통.
 
 ## 구조
-- Next.js 16.2.10 (App Router) + `node:sqlite` + Node가 직접 실행하는 `.mts` 스크립트 (stock-scope와 동일 스택).
+- Next.js 16.4.6 (App Router) + `node:sqlite` + Node가 직접 실행하는 `.mts` 스크립트 (stock-scope와 동일 스택).
 - `lib/` — 공용 로직. `strategy.mts`(규칙·비용·슬리피지 단일 출처), `exits.mts`(익절/손절 변형 `TPSL_VARIANTS`), `accum.mts`, `paper.mts`(실시간 가상매매), `sizing.mts`(투입액), `mcap.mts`(CoinGecko 시총), `explain.mts`(진입·청산 이유 문장), `history.mts`, `signals.mts`(차트 신호 34개 정의 + 신호 후 결과 집계, 기준선 = 아무 날이나 샀을 때), `scenarios.mts`(차트 가이드 시나리오 그림용 가상 캔들 — 실제 판정 규칙으로 신호가 뜨는지 `test:signals`가 확인), `db.mts`.
 - `app/` — `/history` 매매 히스토리(메인 화면, 필터: 종목 `m`·구분 `src`·기법 `t`·결과 `r`·연도 `y`), `/stats` 통계(단순 표 2개: 매매 기법 = 실시간 진행·검증 승률·거래당·최근 2년 / 차트 신호 = 10일 보유 승률·기준선 대비), `/guide` 차트 가이드(신호 34개: 차트에서 보는 법·판정 조건·해석·함정, 시나리오 그림), `/guide/[key]` 신호 상세(예시 차트, 보유기간별·기간별 결과, 최근 신호 `?m=&d=` `?h=`), `/trade` 거래 상세(차트 포함). `/`·`/paper`·`/coin/[market]`·`/techniques`는 예전 링크 호환용 리다이렉트만 남김.
-- UI: Tailwind 4 + **shadcn/ui** (`components/ui/`, `components.json`, `lib/utils.ts`의 `cn`). 색은 하드코딩(zinc·emerald 등) 대신 `app/globals.css` 토큰만 쓴다 — `bg-card`·`text-muted-foreground`·`border-border` 등 + 매매 의미 색 `text-up`(수익)·`text-down`(손실)·`text-info`(실시간·보유)·`text-warn`(가설·경고)과 `*-soft` 배경. 다크 모드는 시스템 설정을 따름. 공용 조각은 `app/components/ui.tsx`(`Chip`, `Panel`, `Stat`, 상태 배지), 상단 메뉴 `app/components/Nav.tsx`. 차트 글자는 `CandleChart`의 `FS`(viewBox 단위)로 조절.
+- UI: Tailwind 4 + **shadcn/ui** (`components/ui/`, `components.json`, `lib/utils.ts`의 `cn`). 색은 하드코딩(zinc·emerald 등) 대신 `app/globals.css` 토큰만 쓴다 — `bg-card`·`text-muted-foreground`·`border-border` 등 + 매매 의미 색 `text-up`(수익·상승 = **빨강**)·`text-down`(손실·하락 = **파랑**, 국내 관례 — 캔들도 양봉 빨강·음봉 파랑)·`text-info`(실시간·보유·진입 = 청록)·`text-warn`(가설·경고)과 `*-soft` 배경. 차트 색도 가능하면 `var(--up)` 등 토큰. 다크 모드는 시스템 설정을 따름. 글꼴은 IBM Plex Sans KR 한 가족. 승률은 `WinScale`(기준선 점선·50% 실선 눈금)로 보여주고, 통계 상단은 신호별 검증 승률 분포(`WinStrip`). 공용 조각은 `app/components/ui.tsx`(`Chip`, `Panel`, `Stat`, `WinScale`, 상태 배지), 상단 메뉴 `app/components/Nav.tsx`. 차트 글자는 `CandleChart`의 `FS`(viewBox 단위)로 조절.
 - 화면 수정 후에는 브라우저로 실제 화면을 보고 확인한다 (좁은 폭 포함). 표는 가로 스크롤 없이 읽히게, 보조 글씨도 12px 이상.
 - 실시간 가상매매 **기록 로직**(`lib/paper.mts`, `npm run paper`, `daily`)은 유지한다 — 결과는 히스토리의 '실시간' 필터와 통계의 '실시간' 열로 본다.
 - `scripts/` — 수집·시뮬레이션·연구·테스트 (`package.json` scripts 참고).

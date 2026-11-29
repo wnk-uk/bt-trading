@@ -8,8 +8,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-plex);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -42,63 +41,64 @@
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(0.975 0.002 260);
-  --foreground: oklch(0.18 0.01 260);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.18 0.01 260);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.18 0.01 260);
-  --primary: oklch(0.25 0.02 260);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.955 0.004 260);
-  --secondary-foreground: oklch(0.25 0.02 260);
-  --muted: oklch(0.955 0.004 260);
-  --muted-foreground: oklch(0.46 0.015 260);
-  --accent: oklch(0.945 0.006 260);
-  --accent-foreground: oklch(0.25 0.02 260);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.9 0.006 260);
-  --input: oklch(0.9 0.006 260);
-  --ring: oklch(0.6 0.02 260);
-  --up: oklch(0.55 0.15 155);
-  --up-soft: oklch(0.55 0.15 155 / 12%);
-  --down: oklch(0.56 0.21 22);
-  --down-soft: oklch(0.56 0.21 22 / 11%);
-  --info: oklch(0.52 0.15 245);
-  --info-soft: oklch(0.52 0.15 245 / 11%);
-  --warn: oklch(0.55 0.13 70);
-  --warn-soft: oklch(0.7 0.15 75 / 16%);
+  --radius: 0.375rem;
+  /* 회청색 종이 + 남색 잉크. 상승·수익 = 빨강, 하락·손실 = 파랑 (업비트·국내 시장 관례) */
+  --background: #edf0f3;
+  --foreground: #172033;
+  --card: #fafbfc;
+  --card-foreground: #172033;
+  --popover: #fafbfc;
+  --popover-foreground: #172033;
+  --primary: #172033;
+  --primary-foreground: #fafbfc;
+  --secondary: #e2e6ec;
+  --secondary-foreground: #172033;
+  --muted: #e4e8ed;
+  --muted-foreground: #536073;
+  --accent: #e6eaf0;
+  --accent-foreground: #172033;
+  --destructive: #cc2b3b;
+  --border: #d2d8e0;
+  --input: #d2d8e0;
+  --ring: #536073;
+  --up: #cc2b3b;
+  --up-soft: rgb(204 43 59 / 10%);
+  --down: #1c5bc8;
+  --down-soft: rgb(28 91 200 / 10%);
+  --info: #0b7a6d;
+  --info-soft: rgb(11 122 109 / 10%);
+  --warn: #946000;
+  --warn-soft: rgb(196 140 20 / 16%);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: oklch(0.16 0.006 260);
-    --foreground: oklch(0.96 0.003 260);
-    --card: oklch(0.205 0.008 260);
-    --card-foreground: oklch(0.96 0.003 260);
-    --popover: oklch(0.22 0.008 260);
-    --popover-foreground: oklch(0.96 0.003 260);
-    --primary: oklch(0.93 0.005 260);
-    --primary-foreground: oklch(0.2 0.01 260);
-    --secondary: oklch(0.27 0.01 260);
-    --secondary-foreground: oklch(0.96 0.003 260);
-    --muted: oklch(0.26 0.01 260);
-    --muted-foreground: oklch(0.76 0.012 260);
-    --accent: oklch(0.28 0.012 260);
-    --accent-foreground: oklch(0.96 0.003 260);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 12%);
-    --input: oklch(1 0 0 / 16%);
-    --ring: oklch(0.6 0.02 260);
-    --up: oklch(0.78 0.16 155);
-    --up-soft: oklch(0.78 0.16 155 / 14%);
-    --down: oklch(0.72 0.18 20);
-    --down-soft: oklch(0.72 0.18 20 / 14%);
-    --info: oklch(0.76 0.12 240);
-    --info-soft: oklch(0.76 0.12 240 / 14%);
-    --warn: oklch(0.82 0.14 80);
-    --warn-soft: oklch(0.82 0.14 80 / 14%);
+    --background: #0e141d;
+    --foreground: #e2e7ef;
+    --card: #151d29;
+    --card-foreground: #e2e7ef;
+    --popover: #1a2330;
+    --popover-foreground: #e2e7ef;
+    --primary: #e2e7ef;
+    --primary-foreground: #0e141d;
+    --secondary: #222c3a;
+    --secondary-foreground: #e2e7ef;
+    --muted: #1e2734;
+    --muted-foreground: #9ba7b9;
+    --accent: #232e3d;
+    --accent-foreground: #e2e7ef;
+    --destructive: #ff6a75;
+    --border: rgb(255 255 255 / 10%);
+    --input: rgb(255 255 255 / 14%);
+    --ring: #9ba7b9;
+    --up: #ff6a75;
+    --up-soft: rgb(255 106 117 / 13%);
+    --down: #6a9eff;
+    --down-soft: rgb(106 158 255 / 13%);
+    --info: #3cc4b0;
+    --info-soft: rgb(60 196 176 / 13%);
+    --warn: #e9b04a;
+    --warn-soft: rgb(233 176 74 / 14%);
   }
 }
 
@@ -112,7 +112,12 @@
   }
   body {
     @apply bg-background text-foreground;
-    font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-sans), "Apple SD Gothic Neo", "Malgun Gothic", ui-sans-serif, system-ui, sans-serif;
+    word-break: keep-all;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 }
 
