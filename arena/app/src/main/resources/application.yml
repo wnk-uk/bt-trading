@@ -1,0 +1,28 @@
+spring:
+  main:
+    web-application-type: none
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:5432/arena?reWriteBatchedInserts=true
+    username: arena
+    password: arena
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+    arg-name-based-constructor-auto-mapping: true
+arena:
+  bt-db: C:/dev/bt/data/bt.db
+  trading:
+    fee-rate: 0.0005
+    min-order-krw: 5000
+    max-quote-age: PT2M
+logging:
+  level:
+    root: WARN
+    arena: INFO
+---
+spring:
+  config:
+    activate:
+      on-profile: test
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:5432/arena_test?reWriteBatchedInserts=true
