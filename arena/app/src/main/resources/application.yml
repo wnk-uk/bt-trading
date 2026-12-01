@@ -15,6 +15,14 @@ arena:
     fee-rate: 0.0005
     min-order-krw: 5000
     max-quote-age: PT2M
+  market:
+    # stablecoins (KRW-listed, checked 2026-12-01): pinned to USD/EUR, not investment targets
+    excluded: [KRW-USDT, KRW-USDC, KRW-USDE, KRW-USDG, KRW-USDS, KRW-USD1, KRW-RLUSD, KRW-PYUSD, KRW-EURC]
+    backfill: P365D
+    gap-window: P7D
+  collector:
+    enabled: false   # true = live hourly collection (run with --arena.collector.enabled=true)
+    cron: "10 0 * * * *"   # 10 s after each hour (UTC)
 logging:
   level:
     root: WARN
