@@ -112,6 +112,14 @@
 - [ ] 소액 실거래 → 최소 4주
 - [ ] 한도, 정지 장치, 주문 로그
 
+## Arena — Java 스택 이전 (2026-12-01 결정: B안 = bt를 설계 문서 스택으로 이전, Upbit 원화)
+- 설계: `arena/CLAUDE.md`, `arena/docs/*.md`. 이전이 끝날 때까지 기존 리그(Next.js)는 계속 운영.
+- [x] Phase 0 — 호환성·추론 성능 측정 (2026-12-01) → `arena/docs/PHASE0_REPORT.md`
+  - Java 21 + Spring Boot 4.1.3 + Spring AI 2.1.0 + MyBatis 4.1.0 + PostgreSQL 17 + JADE 4.3 동작 확인
+  - JADE 공식 저장소 접속 불가 → Maven Central의 4.3 사용 (위험 기록)
+  - qwen3.5:9b 동시 2: p50 2.1초 / p95 3.7초, 약 44건/분, 스키마 40/40, VRAM 7.7GB. 130건 동시 폭주 시 59% 기한 초과
+- [ ] Phase 0 결정 사항 확정 (보고서 7절) → Phase 1 결정론적 시뮬레이터
+
 ## 결정 필요
 
 - `VALIDATION.md`의 ★ 수치 (슬리피지, 유동성 하한, 채택 기준, 단계별 기간과 금액)

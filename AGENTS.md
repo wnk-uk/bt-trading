@@ -49,6 +49,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - 화면 수정 후에는 브라우저로 실제 화면을 보고 확인한다 (좁은 폭 포함). 표는 가로 스크롤 없이 읽히게, 보조 글씨도 12px 이상.
 - 실시간 가상매매 **기록 로직**(`lib/paper.mts`, `npm run paper`, `daily`)은 유지한다 — 결과는 히스토리의 '실시간' 필터와 통계의 '실시간' 열로 본다.
 - `scripts/` — 수집·시뮬레이션·연구·테스트 (`package.json` scripts 참고).
+- `arena/` — **Java 스택 이전 작업** (2026-12-01 결정: bt를 Java 21 · Spring Boot · JADE · MyBatis · PostgreSQL · Spring AI · Ollama로 이전, Upbit 원화 유지). 설계 `arena/CLAUDE.md`·`arena/docs/`, Phase 0 결과 `arena/docs/PHASE0_REPORT.md`. 도구는 관리자 권한 없이 `C:\dev\tools`(JDK 21·Gradle·Ollama 포터블), DB는 Docker `arena-pg`. 이전 완료 전까지 기존 Next.js 리그가 운영 기준.
 
 ## 체결·비용 가정
 - t일 종가로 신호 → **t+1 시가 체결**. 수수료 편도 0.05%.

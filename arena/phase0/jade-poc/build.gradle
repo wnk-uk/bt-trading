@@ -1,0 +1,5 @@
+plugins { id 'application' }
+repositories { mavenCentral() }
+dependencies { implementation 'net.sf.ingenias:jade:4.3' }
+java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
+application { mainClass = 'poc.JadePoc' }

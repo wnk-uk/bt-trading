@@ -49,3 +49,9 @@ next-env.d.ts
 # python
 .venv/
 __pycache__/
+
+# arena (Java) build outputs
+arena/**/build/
+arena/**/.gradle/
+arena/phase0/logs/
+arena/**/APDescription.txt

@@ -1,0 +1,1215 @@
+{
+  "summary": {
+    "model": "qwen3.5:4b",
+    "requests": 130,
+    "concurrency": 130,
+    "wallSec": 96.6,
+    "throughputPerMin": 80.8,
+    "latencyMs": {
+      "p50": 31216,
+      "p95": 57132,
+      "max": 59306
+    },
+    "promptTokens": {
+      "p50": 1003,
+      "max": 1926
+    },
+    "outTokens": {
+      "p50": 84,
+      "max": 114
+    },
+    "genTokPerSec": 39.3,
+    "promptTokPerSec": 1734,
+    "schemaValid": "53/130",
+    "invalidReasons": {
+      "timeout": 77
+    },
+    "actions": {
+      "BUY": 7,
+      "SELL": 0,
+      "HOLD": 46
+    },
+    "sample": [
+      "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"현재 보유 종목 없음. 매수 조건 충족하지 않음.\",\n  \"snapshotId\": \"snap-2026-11-30T23:00Z-0\"\n}",
+      "{\n\"action\": \"HOLD\",\n\"symbol\": \"NONE\",\n\"confidence\": 0.95,\n\"reason\": \"현재 보유 종목 없음. 상승 잉태형 전략은 BTC 280일선 위만 조건이므로 ETH 외 종목은 적용 불가.\",\"snapshotId\": \"snap-2026-11-30T23:00Z-29\"}",
+      "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"기술적 필터 조건 충족 종목 없음\",\"snapshotId\": \"snap-2026-11-30T23:00Z-1\"\n}"
+    ]
+  },
+  "results": [
+    {
+      "i": 0,
+      "id": 1,
+      "ms": 1982.4906999999994,
+      "promptTokens": 1033,
+      "outTokens": 81,
+      "promptMs": 551.22,
+      "evalMs": 1390.535,
+      "loadMs": 5.7463,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"현재 보유 종목 없음. 매수 조건 충족하지 않음.\",\n  \"snapshotId\": \"snap-2026-11-30T23:00Z-0\"\n}"
+    },
+    {
+      "i": 29,
+      "id": 54,
+      "ms": 2203.4020999999993,
+      "promptTokens": 1005,
+      "outTokens": 90,
+      "promptMs": 57.781,
+      "evalMs": 2107.004,
+      "loadMs": 5.2416,
+      "invalid": null,
+      "content": "{\n\"action\": \"HOLD\",\n\"symbol\": \"NONE\",\n\"confidence\": 0.95,\n\"reason\": \"현재 보유 종목 없음. 상승 잉태형 전략은 BTC 280일선 위만 조건이므로 ETH 외 종목은 적용 불가.\",\"snapshotId\": \"snap-2026-11-30T23:00Z-29\"}"
+    },
+    {
+      "i": 1,
+      "id": 38,
+      "ms": 2917.788599999999,
+      "promptTokens": 803,
+      "outTokens": 73,
+      "promptMs": 481.814,
+      "evalMs": 1813.718,
+      "loadMs": 5.4478,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"기술적 필터 조건 충족 종목 없음\",\"snapshotId\": \"snap-2026-11-30T23:00Z-1\"\n}"
+    },
+    {
+      "i": 2,
+      "id": 75,
+      "ms": 4115.997600000001,
+      "promptTokens": 831,
+      "outTokens": 73,
+      "promptMs": 498.249,
+      "evalMs": 1904.989,
+      "loadMs": 5.2125,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"기술적 필터 조건 불충족\",\"snapshotId\": \"snap-2026-11-30T23:00Z-2\"\n}"
+    },
+    {
+      "i": 3,
+      "id": 112,
+      "ms": 5190.3449,
+      "promptTokens": 989,
+      "outTokens": 82,
+      "promptMs": 556.304,
+      "evalMs": 2156.413,
+      "loadMs": 5.9022,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"현재 보유 종목 없음. RSI 과매도 탈출 기법 적용 불가.\",\"snapshotId\": \"snap-2026-11-30T23:00Z-3\"\n}"
+    },
+    {
+      "i": 4,
+      "id": 149,
+      "ms": 6323.810100000001,
+      "promptTokens": 1014,
+      "outTokens": 83,
+      "promptMs": 580.242,
+      "evalMs": 2023.2,
+      "loadMs": 5.7377,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.85,\n  \"reason\": \"기술적 조건 미충족: BTC 280일선 위아래 모두 없음\",\"snapshotId\": \"snap-2026-11-30T23:00Z-4\"}"
+    },
+    {
+      "i": 5,
+      "id": 186,
+      "ms": 7375.531599999999,
+      "promptTokens": 772,
+      "outTokens": 80,
+      "promptMs": 460.814,
+      "evalMs": 2136.244,
+      "loadMs": 5.4494,
+      "invalid": null,
+      "content": "{\n  \"action\": \"BUY\",\n  \"symbol\": \"KRW-SOL\",\n  \"confidence\": 0.85,\n  \"reason\": \"강력 상승세 중 MA상회, 매수 기회\",\"snapshotId\": \"snap-2026-11-30T23:00Z-5\"\n}"
+    },
+    {
+      "i": 6,
+      "id": 19,
+      "ms": 8764.8668,
+      "promptTokens": 1071,
+      "outTokens": 93,
+      "promptMs": 695.578,
+      "evalMs": 2276.349,
+      "loadMs": 4.7418,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"현재 보유 종목 WLFI는 20시간선 이탈 매도 조건 충족. 신규 진입은 수익률 낮음.\",\n  \"snapshotId\": \"snap-2026-11-30T23:00Z-6\"\n}"
+    },
+    {
+      "i": 7,
+      "id": 56,
+      "ms": 9278.557200000001,
+      "promptTokens": 1065,
+      "outTokens": 73,
+      "promptMs": 609.398,
+      "evalMs": 1867.7,
+      "loadMs": 6.8186,
+      "invalid": null,
+      "content": "{\n\"action\": \"HOLD\",\n\"symbol\": \"NONE\",\n\"confidence\": 0.95,\n\"reason\": \"거래내역 없음. 매수 조건 미충족.\",\"snapshotId\": \"snap-2026-11-30T23:00Z-7\"\n}"
+    },
+    {
+      "i": 8,
+      "id": 93,
+      "ms": 10420.475100000001,
+      "promptTokens": 991,
+      "outTokens": 74,
+      "promptMs": 562.367,
+      "evalMs": 1882.548,
+      "loadMs": 4.2177,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"기술적 신호 부족 및 보유 종목 없음\",\"snapshotId\": \"snap-2026-11-30T23:00Z-8\"\n}"
+    },
+    {
+      "i": 9,
+      "id": 130,
+      "ms": 11531.4925,
+      "promptTokens": 859,
+      "outTokens": 84,
+      "promptMs": 498.482,
+      "evalMs": 2275.598,
+      "loadMs": 4.7691,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"현재 보유 종목 없음. 쌍바닥 기법 조건 충족하지 않음.\",\n  \"snapshotId\": \"snap-2026-11-30T23:00Z-9\"\n}"
+    },
+    {
+      "i": 10,
+      "id": 167,
+      "ms": 12973.37,
+      "promptTokens": 1268,
+      "outTokens": 79,
+      "promptMs": 710.936,
+      "evalMs": 2030.104,
+      "loadMs": 4.8614,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"현재 보유 종목 모두 매도 조건 충족. 신규 진입 금지.\",\"snapshotId\": \"snap-2026-11-30T23:00Z-10\"\n}"
+    },
+    {
+      "i": 11,
+      "id": 204,
+      "ms": 13927.9665,
+      "promptTokens": 999,
+      "outTokens": 94,
+      "promptMs": 607.897,
+      "evalMs": 2355.237,
+      "loadMs": 5.8032,
+      "invalid": null,
+      "content": "{\n  \"action\": \"BUY\",\n  \"symbol\": \"KRW-MMT\",\n  \"confidence\": 0.85,\n  \"reason\": \"강세 다이버전스 패턴 확인, BTC 280일선 위, 매수 조건 충족\",\n  \"snapshotId\": \"snap-2026-11-30T23:00Z-11\"\n}"
+    },
+    {
+      "i": 13,
+      "id": 74,
+      "ms": 15012.7685,
+      "promptTokens": 1057,
+      "outTokens": 77,
+      "promptMs": 688.618,
+      "evalMs": 2211.51,
+      "loadMs": 5.75,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"현재 보유 종목만 매도하고 신규 진입 금지\",\"snapshotId\": \"snap-2026-11-30T23:00Z-13\"\n}"
+    },
+    {
+      "i": 12,
+      "id": 37,
+      "ms": 16551.8321,
+      "promptTokens": 1437,
+      "outTokens": 90,
+      "promptMs": 790.462,
+      "evalMs": 2300.589,
+      "loadMs": 6.2917,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"현재 보유 종목 모두 RSI 과매도 탈출 전략에 따라 매도 신호 발생 중입니다.\",\n  \"snapshotId\": \"snap-2026-11-30T23:00Z-12\"\n}"
+    },
+    {
+      "i": 14,
+      "id": 111,
+      "ms": 18096.1934,
+      "promptTokens": 1045,
+      "outTokens": 114,
+      "promptMs": 629.188,
+      "evalMs": 2691.308,
+      "loadMs": 5.8335,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.85,\n  \"reason\": \"현재 보유 종목 없음. 기술적 전략 중 가장 수익률이 높은 '이격도 과매도 반등'은 매수 신호가 필요하나 현재 시장 환경에서 명확한 매수 조건을 확인하지 못함.\",\n  \"snapshotId\": \"snap-2026-11-30T23:00Z-14\"\n}"
+    },
+    {
+      "i": 15,
+      "id": 148,
+      "ms": 19282.7937,
+      "promptTokens": 1076,
+      "outTokens": 107,
+      "promptMs": 609.865,
+      "evalMs": 2612.109,
+      "loadMs": 5.6189,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.85,\n  \"reason\": \"현재 보유 종목 EUL 의 피보나치 반등 신호가 48 시간 만료되어 매도 시점이다. 손절기법 제외 원칙에 따라 유지한다.\",\n  \"snapshotId\": \"snap-2026-11-30T23:00Z-15\"\n}"
+    },
+    {
+      "i": 16,
+      "id": 185,
+      "ms": 20428.824,
+      "promptTokens": 1097,
+      "outTokens": 84,
+      "promptMs": 634.728,
+      "evalMs": 2194.822,
+      "loadMs": 6.5942,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"현재 보유 종목 모두 목표 수익에 도달해 즉시 매도 상태임\",\n  \"snapshotId\": \"snap-2026-11-30T23:00Z-16\"\n}"
+    },
+    {
+      "i": 17,
+      "id": 18,
+      "ms": 21590.9686,
+      "promptTokens": 1092,
+      "outTokens": 87,
+      "promptMs": 612.06,
+      "evalMs": 2192.07,
+      "loadMs": 5.7103,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"현재 보유 종목 ARX는 20시간선 이탈 매도 조건 충족. 신규 진입 금지.\",\"snapshotId\": \"snap-2026-11-30T23:00Z-17\"\n}"
+    },
+    {
+      "i": 18,
+      "id": 55,
+      "ms": 23084.657400000004,
+      "promptTokens": 1015,
+      "outTokens": 80,
+      "promptMs": 567.472,
+      "evalMs": 2557.874,
+      "loadMs": 4.7497,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"현재 보유 종목 없음. 기술적 조건 충족 시 매수 고려.\",\"snapshotId\": \"snap-2026-11-30T23:00Z-18\"\n}"
+    },
+    {
+      "i": 19,
+      "id": 92,
+      "ms": 24520.979,
+      "promptTokens": 1926,
+      "outTokens": 89,
+      "promptMs": 1036.778,
+      "evalMs": 2333.872,
+      "loadMs": 5.2339,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"모든 보유 종목이 RSI 다이버전스 매도 조건에 도달하여 자동 매도 예정임.\",\"snapshotId\": \"snap-2026-11-30T23:00Z-19\"\n}"
+    },
+    {
+      "i": 20,
+      "id": 129,
+      "ms": 25435.208099999996,
+      "promptTokens": 1001,
+      "outTokens": 84,
+      "promptMs": 589.492,
+      "evalMs": 2205.468,
+      "loadMs": 6.0007,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"현금 보유 중, BTC 음수이므로 상승잉태형 기법 적용 불가\",\"snapshotId\":\"snap-2026-11-30T23:00Z-20\"\n}"
+    },
+    {
+      "i": 21,
+      "id": 166,
+      "ms": 26849.071599999996,
+      "promptTokens": 1028,
+      "outTokens": 86,
+      "promptMs": 621.048,
+      "evalMs": 2162.775,
+      "loadMs": 5.4092,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"보유 종목 없음. RSI 과매도 기법 조건 충족 종목 없음.\",\n  \"snapshotId\": \"snap-2026-11-30T23:00Z-21\"\n}"
+    },
+    {
+      "i": 22,
+      "id": 203,
+      "ms": 27802.3958,
+      "promptTokens": 984,
+      "outTokens": 92,
+      "promptMs": 589.198,
+      "evalMs": 2200.84,
+      "loadMs": 5.1533,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"RSI 과매도 탈출은 BTC 280일선 위만 적용되나 현재 조건 불충분함.\",\"snapshotId\":\"snap-2026-11-30T23:00Z-22\"\n}"
+    },
+    {
+      "i": 23,
+      "id": 36,
+      "ms": 28904.099299999994,
+      "promptTokens": 817,
+      "outTokens": 72,
+      "promptMs": 488.277,
+      "evalMs": 2001.119,
+      "loadMs": 4.7321,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"기술적 필터링 통과 종목 없음\",\"snapshotId\": \"snap-2026-11-30T23:00Z-23\"}"
+    },
+    {
+      "i": 24,
+      "id": 73,
+      "ms": 30186.181699999997,
+      "promptTokens": 1026,
+      "outTokens": 92,
+      "promptMs": 606.627,
+      "evalMs": 2279.772,
+      "loadMs": 5.2185,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"현재 보유 종목 없음. RSI 기법 적용 조건 충족 종목은 있으나 투자 기준에 따라 매수 불가.\",\n  \"snapshotId\": \"snap-2026-11-30T23:00Z-24\"\n}"
+    },
+    {
+      "i": 25,
+      "id": 110,
+      "ms": 31216.4388,
+      "promptTokens": 1036,
+      "outTokens": 93,
+      "promptMs": 588.916,
+      "evalMs": 2248.807,
+      "loadMs": 5.4396,
+      "invalid": null,
+      "content": "{\n  \"action\": \"BUY\",\n  \"symbol\": \"KRW-SOL\",\n  \"confidence\": 0.95,\n  \"reason\": \"BTC 280일선 위, 쌍바닥 후 넥라인 돌파, 12시간 보유 전략 적용\",\"snapshotId\": \"snap-2026-11-30T23:00Z-25\"\n}"
+    },
+    {
+      "i": 26,
+      "id": 147,
+      "ms": 32266.7741,
+      "promptTokens": 1014,
+      "outTokens": 76,
+      "promptMs": 562.895,
+      "evalMs": 1986.352,
+      "loadMs": 5.9709,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"현재 보유 종목 없음. 매수 조건 충족 종목 없음.\",\"snapshotId\": \"snap-2026-11-30T23:00Z-26\"}"
+    },
+    {
+      "i": 27,
+      "id": 184,
+      "ms": 33347.6437,
+      "promptTokens": 1022,
+      "outTokens": 78,
+      "promptMs": 560.455,
+      "evalMs": 2024.428,
+      "loadMs": 4.9396,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.85,\n  \"reason\": \"현재 보유 종목 없음. 매수 조건 충족하지 않음.\",\"snapshotId\":\"snap-2026-11-30T23:00Z-27\"\n}"
+    },
+    {
+      "i": 28,
+      "id": 17,
+      "ms": 34494.172300000006,
+      "promptTokens": 992,
+      "outTokens": 87,
+      "promptMs": 581.736,
+      "evalMs": 2162.113,
+      "loadMs": 5.2354,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"RSI 과매도 탈출 조건 충족 종목 없음. 현재 시세선상에서 진입 불가.\",\"snapshotId\": \"snap-2026-11-30T23:00Z-28\"\n}"
+    },
+    {
+      "i": 31,
+      "id": 128,
+      "ms": 35649.2221,
+      "promptTokens": 982,
+      "outTokens": 89,
+      "promptMs": 577.852,
+      "evalMs": 2207.328,
+      "loadMs": 5.245,
+      "invalid": null,
+      "content": "{\n  \"action\": \"BUY\",\n  \"symbol\": \"KRW-ELSA\",\n  \"confidence\": 0.85,\n  \"reason\": \"RSI 강세 다이버전스 기법 적용, 24시간 상승세 지속\",\"snapshotId\": \"snap-2026-11-30T23:00Z-31\"\n}"
+    },
+    {
+      "i": 30,
+      "id": 91,
+      "ms": 36686.3407,
+      "promptTokens": 1016,
+      "outTokens": 80,
+      "promptMs": 586.052,
+      "evalMs": 2046.904,
+      "loadMs": 4.7006,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"현재 보유 종목 없음. 기술적 조건 충족 시 매수 고려.\",\"snapshotId\": \"snap-2026-11-30T23:00Z-30\"\n}"
+    },
+    {
+      "i": 32,
+      "id": 165,
+      "ms": 37687.350000000006,
+      "promptTokens": 990,
+      "outTokens": 77,
+      "promptMs": 552.157,
+      "evalMs": 1987.631,
+      "loadMs": 6.4299,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"현재 보유 종목 없음. 기술적 전략 적용 불가.\",\"snapshotId\": \"snap-2026-11-30T23:00Z-32\"\n}"
+    },
+    {
+      "i": 33,
+      "id": 202,
+      "ms": 39011.7117,
+      "promptTokens": 980,
+      "outTokens": 84,
+      "promptMs": 564.84,
+      "evalMs": 2307.347,
+      "loadMs": 5.5861,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"현재 보유 종목 없음. 거래대금 100억 기준 매수 불가.\",\"snapshotId\": \"snap-2026-11-30T23:00Z-33\"\n}"
+    },
+    {
+      "i": 34,
+      "id": 35,
+      "ms": 40026.6087,
+      "promptTokens": 1458,
+      "outTokens": 78,
+      "promptMs": 792.055,
+      "evalMs": 2026.534,
+      "loadMs": 5.9165,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.85,\n  \"reason\": \"모든 보유 종목이 목표 수익에 도달해 즉시 실현 필요\",\"snapshotId\": \"snap-2026-11-30T23:00Z-34\"}"
+    },
+    {
+      "i": 35,
+      "id": 72,
+      "ms": 41400.6916,
+      "promptTokens": 964,
+      "outTokens": 87,
+      "promptMs": 563.108,
+      "evalMs": 2265.703,
+      "loadMs": 4.6949,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.85,\n  \"reason\": \"현재 보유 종목 없음. 기술적 기법 적용 시 매수 조건 충족 종목 없음.\",\n  \"snapshotId\": \"snap-2026-11-30T23:00Z-35\"\n}"
+    },
+    {
+      "i": 36,
+      "id": 109,
+      "ms": 42257.1273,
+      "promptTokens": 990,
+      "outTokens": 79,
+      "promptMs": 571.838,
+      "evalMs": 2118.79,
+      "loadMs": 6.4622,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"현재 보유 종목 없음. 매수 시점만 허용됨.\",\"snapshotId\": \"snap-2026-11-30T23:00Z-36\"\n}"
+    },
+    {
+      "i": 37,
+      "id": 146,
+      "ms": 43688.4744,
+      "promptTokens": 973,
+      "outTokens": 85,
+      "promptMs": 605.758,
+      "evalMs": 2175.485,
+      "loadMs": 5.6856,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"현재 보유 종목 없음. 상승 잉태형 기법 적용 시 BTC 하락 시 휴지.\",\"snapshotId\": \"snap-2026-11-30T23:00Z-37\"\n}"
+    },
+    {
+      "i": 38,
+      "id": 183,
+      "ms": 44377.362,
+      "promptTokens": 876,
+      "outTokens": 77,
+      "promptMs": 509.845,
+      "evalMs": 2095.378,
+      "loadMs": 6.7656,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"현재 보유 종목 없음. 매매 조건 미충족.\",\"snapshotId\": \"snap-2026-11-30T23:00Z-38\"\n}"
+    },
+    {
+      "i": 39,
+      "id": 16,
+      "ms": 45893.865000000005,
+      "promptTokens": 1003,
+      "outTokens": 90,
+      "promptMs": 598.882,
+      "evalMs": 2163.988,
+      "loadMs": 8.3814,
+      "invalid": null,
+      "content": "{\n  \"action\": \"BUY\",\n  \"symbol\": \"KRW-MMT\",\n  \"confidence\": 0.85,\n  \"reason\": \"RSI 과매도 탈출 기법 적용, 24h -15% 강세\",\"snapshotId\": \"snap-2026-11-30T23:00Z-39\"\n}"
+    },
+    {
+      "i": 40,
+      "id": 53,
+      "ms": 46394.481,
+      "promptTokens": 821,
+      "outTokens": 86,
+      "promptMs": 492.322,
+      "evalMs": 2048.706999,
+      "loadMs": 4.6825,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"매수 조건 미충족: BTC 하락폭 3% 안, 낮 시간대 없음\",\"snapshotId\": \"snap-2026-11-30T23:00Z-40\"\n}"
+    },
+    {
+      "i": 41,
+      "id": 90,
+      "ms": 48058.1799,
+      "promptTokens": 793,
+      "outTokens": 80,
+      "promptMs": 470.925,
+      "evalMs": 2146.167,
+      "loadMs": 4.7458,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"기술적 필터 통과 종목 없음. 매수 조건 불충분.\",\"snapshotId\": \"snap-2026-11-30T23:00Z-41\"\n}"
+    },
+    {
+      "i": 42,
+      "id": 127,
+      "ms": 48680.4582,
+      "promptTokens": 1224,
+      "outTokens": 81,
+      "promptMs": 694.849,
+      "evalMs": 2051.380999,
+      "loadMs": 4.3569,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"현재 보유 종목 모두 목표 수익에 도달해 즉시 매도해야 함\",\"snapshotId\": \"snap-2026-11-30T23:00Z-42\"\n}"
+    },
+    {
+      "i": 43,
+      "id": 164,
+      "ms": 50417.822400000005,
+      "promptTokens": 995,
+      "outTokens": 85,
+      "promptMs": 571.441,
+      "evalMs": 2269.472,
+      "loadMs": 4.9881,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"RSI 과매도 기법 조건 불일치. BTC 하락 시 매수 금지.\",\"snapshotId\": \"snap-2026-11-30T23:00Z-43\"\n}"
+    },
+    {
+      "i": 44,
+      "id": 201,
+      "ms": 51072.317800000004,
+      "promptTokens": 1270,
+      "outTokens": 85,
+      "promptMs": 704.046,
+      "evalMs": 2127.056,
+      "loadMs": 5.2577,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.85,\n  \"reason\": \"현재 보유 종목 모두 매도 조건 충족. 신규 매수는 거래대금 기준 미달.\",\"snapshotId\": \"snap-2026-11-30T23:00Z-44\"\n}"
+    },
+    {
+      "i": 45,
+      "id": 34,
+      "ms": 52700.4878,
+      "promptTokens": 996,
+      "outTokens": 88,
+      "promptMs": 556.613,
+      "evalMs": 2206.335,
+      "loadMs": 6.3303,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"현재 보유 종목 없음. 기술적 조건 충족 종목은 있으나 매수 시점 판단 불가.\",\n  \"snapshotId\": \"snap-2026-11-30T23:00Z-45\"\n}"
+    },
+    {
+      "i": 46,
+      "id": 71,
+      "ms": 53250.475099999996,
+      "promptTokens": 1027,
+      "outTokens": 88,
+      "promptMs": 596.88,
+      "evalMs": 2094.659999,
+      "loadMs": 5.2237,
+      "invalid": null,
+      "content": "{\n  \"action\": \"BUY\",\n  \"symbol\": \"KRW-NEAR\",\n  \"confidence\": 0.85,\n  \"reason\": \"RSI 과매도 탈출 기법 적용, 24시간 상승세 지속\",\"snapshotId\": \"snap-2026-11-30T23:00Z-46\"\n}"
+    },
+    {
+      "i": 47,
+      "id": 108,
+      "ms": 54732.549100000004,
+      "promptTokens": 834,
+      "outTokens": 87,
+      "promptMs": 497.019,
+      "evalMs": 2117.992,
+      "loadMs": 5.2005,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"기술적 필터 통과 종목 없음. 모든 후보가 기준 조건을 만족하지 못함.\",\n  \"snapshotId\": \"snap-2026-11-30T23:00Z-47\"\n}"
+    },
+    {
+      "i": 48,
+      "id": 145,
+      "ms": 55108.9981,
+      "promptTokens": 1007,
+      "outTokens": 77,
+      "promptMs": 569.305,
+      "evalMs": 1952.562,
+      "loadMs": 5.0233,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"기술적 조건 미충족 및 보유 종목 없음\",\"snapshotId\": \"snap-2026-11-30T23:00Z-48\"\n}"
+    },
+    {
+      "i": 49,
+      "id": 182,
+      "ms": 56725.649099999995,
+      "promptTokens": 1011,
+      "outTokens": 84,
+      "promptMs": 571.367,
+      "evalMs": 2034.313,
+      "loadMs": 5.7957,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"RSI 전략은 BTC 280일선 위만 적용되며 현재 보유 종목이 없음.\",\"snapshotId\":\"snap-2026-11-30T23:00Z-49\"}"
+    },
+    {
+      "i": 50,
+      "id": 15,
+      "ms": 57132.3695,
+      "promptTokens": 869,
+      "outTokens": 81,
+      "promptMs": 505.526,
+      "evalMs": 2023.07,
+      "loadMs": 5.1239,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"현재 보유 종목 없음. 전략은 매수 조건 충족 시 실행.\",\"snapshotId\":\"snap-2026-11-30T23:00Z-50\"\n}"
+    },
+    {
+      "i": 51,
+      "id": 52,
+      "ms": 58906.4292,
+      "promptTokens": 958,
+      "outTokens": 85,
+      "promptMs": 546.412,
+      "evalMs": 2112.29,
+      "loadMs": 12.5268,
+      "invalid": null,
+      "content": "{\n  \"action\": \"BUY\",\n  \"symbol\": \"KRW-ELSA\",\n  \"confidence\": 0.85,\n  \"reason\": \"강세 상승 잉태형 패턴, MA 상회, 거래량 확대\",\"snapshotId\": \"snap-2026-11-30T23:00Z-51\"\n}"
+    },
+    {
+      "i": 52,
+      "id": 89,
+      "ms": 59306.4467,
+      "promptTokens": 979,
+      "outTokens": 86,
+      "promptMs": 558.579,
+      "evalMs": 2190.365,
+      "loadMs": 5.8817,
+      "invalid": null,
+      "content": "{\n  \"action\": \"HOLD\",\n  \"symbol\": \"NONE\",\n  \"confidence\": 0.95,\n  \"reason\": \"매수 시간대 아님. BTC -10% 이므로 상승 잉태형 제외.\",\"snapshotId\": \"snap-2026-11-30T23:00Z-52\"\n}"
+    },
+    {
+      "i": 53,
+      "id": 126,
+      "ms": 60006.5691,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 54,
+      "id": 163,
+      "ms": 60002.736899999996,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 55,
+      "id": 200,
+      "ms": 60002.015,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 56,
+      "id": 33,
+      "ms": 60013.4224,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 57,
+      "id": 70,
+      "ms": 60000.5938,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 58,
+      "id": 107,
+      "ms": 60008.8245,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 59,
+      "id": 144,
+      "ms": 60003.704300000005,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 60,
+      "id": 181,
+      "ms": 60001.903300000005,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 62,
+      "id": 51,
+      "ms": 60004.832299999995,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 61,
+      "id": 14,
+      "ms": 60013.8189,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 63,
+      "id": 88,
+      "ms": 60009.027500000004,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 64,
+      "id": 125,
+      "ms": 60014.2696,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 65,
+      "id": 162,
+      "ms": 60008.89589999999,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 67,
+      "id": 32,
+      "ms": 60007.88130000001,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 66,
+      "id": 199,
+      "ms": 60010.3523,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 68,
+      "id": 69,
+      "ms": 60010.79250000001,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 69,
+      "id": 106,
+      "ms": 60000.18779999999,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 70,
+      "id": 143,
+      "ms": 60006.528300000005,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 71,
+      "id": 180,
+      "ms": 60007.0585,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 72,
+      "id": 13,
+      "ms": 60000.850399999996,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 73,
+      "id": 50,
+      "ms": 60008.036100000005,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 74,
+      "id": 87,
+      "ms": 60010.1834,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 76,
+      "id": 161,
+      "ms": 60004.69540000001,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 75,
+      "id": 124,
+      "ms": 60012.335399999996,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 77,
+      "id": 198,
+      "ms": 60000.39630000001,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 78,
+      "id": 31,
+      "ms": 60009.3055,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 79,
+      "id": 68,
+      "ms": 60008.421599999994,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 80,
+      "id": 105,
+      "ms": 60003.37790000001,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 81,
+      "id": 142,
+      "ms": 60004.918,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 82,
+      "id": 179,
+      "ms": 60004.109,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 83,
+      "id": 12,
+      "ms": 60008.384600000005,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 84,
+      "id": 49,
+      "ms": 60003.4631,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 86,
+      "id": 123,
+      "ms": 60005.8079,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 85,
+      "id": 86,
+      "ms": 60009.774600000004,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 87,
+      "id": 160,
+      "ms": 60005.528600000005,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 89,
+      "id": 30,
+      "ms": 60009.4629,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 88,
+      "id": 197,
+      "ms": 60000.284,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 90,
+      "id": 67,
+      "ms": 60009.77559999999,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 92,
+      "id": 141,
+      "ms": 60002.3437,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 91,
+      "id": 104,
+      "ms": 60004.2488,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 93,
+      "id": 178,
+      "ms": 60002.6762,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 94,
+      "id": 11,
+      "ms": 60014.5425,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 95,
+      "id": 48,
+      "ms": 60010.9724,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 96,
+      "id": 85,
+      "ms": 60003.100300000006,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 97,
+      "id": 122,
+      "ms": 60014.78970000001,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 98,
+      "id": 159,
+      "ms": 60005.5766,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 99,
+      "id": 196,
+      "ms": 60003.168,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 101,
+      "id": 66,
+      "ms": 60008.03920000001,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 100,
+      "id": 29,
+      "ms": 60002.92709999999,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 102,
+      "id": 103,
+      "ms": 60007.350699999995,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 103,
+      "id": 140,
+      "ms": 60001.42910000001,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 104,
+      "id": 177,
+      "ms": 60007.782600000006,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 105,
+      "id": 10,
+      "ms": 60011.75199999999,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 106,
+      "id": 47,
+      "ms": 60012.36060000001,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 107,
+      "id": 84,
+      "ms": 60012.3712,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 108,
+      "id": 121,
+      "ms": 60015.2658,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 109,
+      "id": 158,
+      "ms": 60013.1898,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 110,
+      "id": 195,
+      "ms": 60009.7429,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 111,
+      "id": 28,
+      "ms": 60013.8255,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 112,
+      "id": 65,
+      "ms": 60009.282,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 113,
+      "id": 102,
+      "ms": 60011.287599999996,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 114,
+      "id": 139,
+      "ms": 60007.011600000005,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 115,
+      "id": 176,
+      "ms": 60013.3944,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 116,
+      "id": 9,
+      "ms": 59999.7937,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 118,
+      "id": 83,
+      "ms": 60001.9834,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 117,
+      "id": 46,
+      "ms": 60003.0212,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 119,
+      "id": 120,
+      "ms": 60014.326400000005,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 120,
+      "id": 157,
+      "ms": 60012.01720000001,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 121,
+      "id": 194,
+      "ms": 60005.965599999996,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 122,
+      "id": 27,
+      "ms": 60000.80209999999,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 123,
+      "id": 64,
+      "ms": 60015.11970000001,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 125,
+      "id": 138,
+      "ms": 60011.7136,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 124,
+      "id": 101,
+      "ms": 60012.73160000001,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 126,
+      "id": 175,
+      "ms": 60009.3568,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 127,
+      "id": 8,
+      "ms": 60006.8284,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 128,
+      "id": 45,
+      "ms": 60004.39089999999,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    },
+    {
+      "i": 129,
+      "id": 82,
+      "ms": 60002.36780000001,
+      "invalid": "timeout",
+      "error": "TimeoutError: The operation was aborted due to timeout"
+    }
+  ]
+}
