@@ -13,4 +13,7 @@ public interface UpbitApi {
 
     /** Same contract for 1-minute bars. Minutes without trades have no bar. */
     List<Candle> minuteCandles(String market, Instant to);
+
+    /** Up to 200 daily bars (UTC days, open = 00:00 UTC) strictly before {@code to}, newest first. May include today. */
+    List<Candle> dayCandles(String market, Instant to);
 }

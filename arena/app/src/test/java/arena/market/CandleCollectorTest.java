@@ -47,6 +47,8 @@ class CandleCollectorTest {
                     .map(t -> candle(market, t)).toList();
         }
 
+        @Override public List<Candle> dayCandles(String market, Instant to) { return List.of(); }
+
         @Override public List<Candle> minuteCandles(String market, Instant to) { return List.of(); }
 
         void hours(String market, Instant fromInclusive, Instant toInclusive) {

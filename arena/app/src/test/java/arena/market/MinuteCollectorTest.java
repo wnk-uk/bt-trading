@@ -38,6 +38,8 @@ class MinuteCollectorTest {
         @Override public List<String> krwMarkets() { return listed; }
         @Override public List<Candle> hourCandles(String market, Instant to) { return List.of(); }
 
+        @Override public List<Candle> dayCandles(String market, Instant to) { return List.of(); }
+
         @Override public List<Candle> minuteCandles(String market, Instant to) {
             if (calls.incrementAndGet() == failOnCall) throw new IllegalStateException("Upbit 500 (injected)");
             Instant limit = to != null ? to : clock.instant();

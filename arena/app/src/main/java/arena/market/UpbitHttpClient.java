@@ -40,13 +40,16 @@ public class UpbitHttpClient implements UpbitApi {
     }
 
     @Override
-    public List<Candle> hourCandles(String market, Instant to) { return candles(60, market, to); }
+    public List<Candle> hourCandles(String market, Instant to) { return candles("minutes/60", market, to); }
 
     @Override
-    public List<Candle> minuteCandles(String market, Instant to) { return candles(1, market, to); }
+    public List<Candle> minuteCandles(String market, Instant to) { return candles("minutes/1", market, to); }
 
-    private List<Candle> candles(int unit, String market, Instant to) {
-        String q = "/candles/minutes/" + unit + "?count=200&market=" + enc(market) + (to == null ? "" : "&to=" + enc(to.toString()));
+    @Override
+    public List<Candle> dayCandles(String market, Instant to) { return candles("days", market, to); }
+
+    private List<Candle> candles(String unit, String market, Instant to) {
+        String q = "/candles/" + unit + "?count=200&market=" + enc(market) + (to == null ? "" : "&to=" + enc(to.toString()));
         List<Candle> out = new ArrayList<>();
         for (JsonNode c : get(q)) {
             Instant open = LocalDateTime.parse(c.get("candle_date_time_utc").asString()).toInstant(ZoneOffset.UTC);

@@ -1,5 +1,6 @@
 package arena.market;
 
+import arena.technique.TechniqueStatsService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -25,10 +26,12 @@ public class CandleScheduler {
     private final MinuteCollector minutes;
     private final CollectorStatus status;
     private final Clock clock;
+    private final TechniqueStatsService techniques;
     private final ReentrantLock minuteLock = new ReentrantLock();
 
-    public CandleScheduler(CandleCollector collector, MinuteCollector minutes, CollectorStatus status, Clock clock) {
+    public CandleScheduler(CandleCollector collector, MinuteCollector minutes, CollectorStatus status, Clock clock, TechniqueStatsService techniques) {
         this.collector = collector;
+        this.techniques = techniques;
         this.minutes = minutes;
         this.status = status;
         this.clock = clock;
@@ -46,6 +49,8 @@ public class CandleScheduler {
         long t0 = System.currentTimeMillis();
         CandleCollector.Result r = run("hourly", collector::collectAll);
         if (r != null) log.info("collect: {} markets, {} new bars, failed {} ({} s)", r.markets(), r.inserted(), r.failed(), (System.currentTimeMillis() - t0) / 1000);
+        try { techniques.refreshIfStale(); } // once per UTC day of data, like bt
+        catch (RuntimeException e) { log.error("technique stats failed", e); }
     }
 
     /** 1-minute bars. The first run backfills the history (about a day); runs that come due meanwhile are skipped. */

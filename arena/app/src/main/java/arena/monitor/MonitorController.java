@@ -1,5 +1,6 @@
 package arena.monitor;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -15,6 +16,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 @RestController
 @Configuration
 @EnableScheduling
+@ConditionalOnWebApplication // one-off command runs (web-application-type=none) must not keep a push scheduler alive
 public class MonitorController {
     static final int MAX_CLIENTS = 8;
     private final MonitorService monitor;
