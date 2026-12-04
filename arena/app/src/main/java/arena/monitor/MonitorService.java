@@ -40,6 +40,7 @@ public class MonitorService {
     private final Clock clock;
     private final boolean collectorEnabled;
     private final String cron;
+    private final String minuteCron;
     private final String ollamaUrl;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofMillis(800)).build();
     private final JsonMapper json = JsonMapper.builder().build();
@@ -53,6 +54,7 @@ public class MonitorService {
     public MonitorService(JdbcTemplate db, CollectorStatus collector, MarketProperties market, Clock clock,
                           @Value("${arena.collector.enabled}") boolean collectorEnabled,
                           @Value("${arena.collector.cron}") String cron,
+                          @Value("${arena.collector.minute-cron}") String minuteCron,
                           @Value("${arena.monitor.ollama-url}") String ollamaUrl) {
         this.db = db;
         this.collector = collector;
@@ -60,6 +62,7 @@ public class MonitorService {
         this.clock = clock;
         this.collectorEnabled = collectorEnabled;
         this.cron = cron;
+        this.minuteCron = minuteCron;
         this.ollamaUrl = ollamaUrl;
         this.startedAt = clock.instant();
     }
@@ -87,9 +90,19 @@ public class MonitorService {
         c.put("enabled", collectorEnabled);
         c.put("cron", cron);
         c.put("next", collectorEnabled ? CronExpression.parse(cron).next(now.atZone(ZoneOffset.UTC)).toInstant().toString() : null);
-        Instant running = collector.runningSince();
-        c.put("runningSince", running == null ? null : running.toString());
-        c.put("runningKind", collector.runningKind());
+        List<Map<String, Object>> running = new ArrayList<>();
+        for (CollectorStatus.Running r : collector.running()) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("kind", r.kind());
+            m.put("since", r.since().toString());
+            m.put("done", r.done());
+            m.put("total", r.total());
+            m.put("market", r.market());
+            m.put("inserted", r.inserted());
+            running.add(m);
+        }
+        c.put("running", running);
+        c.put("minuteNext", collectorEnabled ? CronExpression.parse(minuteCron).next(now.atZone(ZoneOffset.UTC)).toInstant().toString() : null);
         List<Map<String, Object>> runs = new ArrayList<>();
         for (CollectorStatus.Run r : collector.recent()) {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -124,6 +137,8 @@ public class MonitorService {
             db.query("select open_time, count(*) n from market_candle where interval = '1h' and open_time >= ? group by open_time order by open_time",
                     rs -> { hours.add(Map.of("t", rs.getTimestamp(1).toInstant().toString(), "n", rs.getInt(2))); }, Timestamp.from(from));
             d.put("barsPerHour", hours);
+            Timestamp btc1m = db.queryForObject("select max(open_time) from candle_1m where market = 'KRW-BTC'", Timestamp.class);
+            d.put("latestMinuteBtc", btc1m == null ? null : btc1m.toInstant().toString());
             d.putAll(slow(now));
         } catch (RuntimeException e) {
             d.put("up", false);
@@ -139,6 +154,9 @@ public class MonitorService {
         Map<String, Long> bySource = new LinkedHashMap<>();
         db.query("select source, count(*) from market_candle group by source order by source", rs -> { bySource.put(rs.getString(1), rs.getLong(2)); });
         m.put("candlesBySource", bySource);
+        // 1-minute table is large: planner estimate instead of count(*), plus exact per-market coverage via the PK
+        m.put("minuteRowsEstimate", db.queryForObject("select greatest(reltuples, 0)::bigint from pg_class where relname = 'candle_1m'", Long.class));
+        m.put("minuteSize", db.queryForObject("select pg_size_pretty(pg_total_relation_size('candle_1m'))", String.class));
         m.put("markets", db.queryForObject("select count(distinct market) from market_candle where interval = '1h' and open_time >= now() - interval '2 hours'", Long.class));
         m.put("sessions", db.queryForObject("select count(*) from simulation_session", Long.class));
         m.put("orders", db.queryForObject("select count(*) from trade_order", Long.class));
@@ -228,9 +246,18 @@ public class MonitorService {
         List<Map<String, Object>> c = new ArrayList<>();
         String upbit = !collectorEnabled ? "off" : last == null ? "wait" : !recent ? "down" : lastOk ? "ok" : "warn";
         c.add(comp("upbit", upbit, last == null ? "응답 기록 없음" : lastOk ? "최근 응답 정상" : "일부 실패"));
-        String col = !collectorEnabled ? "off" : coll.get("runningSince") != null ? "busy" : last == null ? "wait" : recent ? (lastOk ? "ok" : "warn") : "down";
+        @SuppressWarnings("unchecked") List<Map<String, Object>> busy = (List<Map<String, Object>>) coll.get("running");
+        boolean hourBusy = busy.stream().anyMatch(r -> !"minute".equals(r.get("kind")));
+        String col = !collectorEnabled ? "off" : hourBusy ? "busy" : last == null ? "wait" : recent ? (lastOk ? "ok" : "warn") : "down";
         c.add(comp("collector", col, !collectorEnabled ? "꺼짐 (--arena.collector.enabled=true 로 켬)"
-                : coll.get("runningSince") != null ? "수집 중" : last == null ? "첫 수집 대기" : "최근 " + last.get("inserted") + "봉 저장"));
+                : hourBusy ? "수집 중" : last == null ? "첫 수집 대기" : "최근 " + last.get("inserted") + "봉 저장"));
+        Map<String, Object> minRun = busy.stream().filter(r -> "minute".equals(r.get("kind"))).findFirst().orElse(null);
+        Map<String, Object> minLast = runs.stream().filter(r -> "minute".equals(r.get("kind"))).findFirst().orElse(null);
+        boolean minRecent = minLast != null && Duration.between(Instant.parse((String) minLast.get("at")), now).toMinutes() < 15;
+        String mst = !collectorEnabled ? "off" : minRun != null ? "busy" : minLast == null ? "wait" : !minRecent ? "down"
+                : minLast.get("error") == null && ((List<?>) minLast.get("failed")).isEmpty() ? "ok" : "warn";
+        c.add(comp("minute", mst, !collectorEnabled ? "꺼짐" : minRun != null ? "받는 중 " + minRun.get("done") + "/" + minRun.get("total") + "종목"
+                : minLast == null ? "첫 수집 대기" : "최근 " + minLast.get("inserted") + "봉 저장"));
         c.add(comp("postgres", dbUp ? "ok" : "down", dbUp ? "응답 " + String.format("%.1f", (Double) data.get("pingMs")) + "ms · " + data.get("dbSize") : "연결 실패"));
         c.add(comp("signals", "ok", Signals.ALL.size() + "개 신호 · bt와 결과 동일 검증"));
         c.add(comp("investors", "planned", "다음 작업 (Phase 1)"));

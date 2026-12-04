@@ -10,4 +10,7 @@ public interface UpbitApi {
 
     /** Up to 200 hourly bars strictly before {@code to} (null = now), newest first. May include the bar still in progress. */
     List<Candle> hourCandles(String market, Instant to);
+
+    /** Same contract for 1-minute bars. Minutes without trades have no bar. */
+    List<Candle> minuteCandles(String market, Instant to);
 }

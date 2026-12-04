@@ -12,6 +12,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 
 /** Live collection: gap check + catch-up at startup, then every hour shortly after the bar closes. */
@@ -21,11 +22,14 @@ import java.util.function.Supplier;
 public class CandleScheduler {
     private static final Logger log = LoggerFactory.getLogger(CandleScheduler.class);
     private final CandleCollector collector;
+    private final MinuteCollector minutes;
     private final CollectorStatus status;
     private final Clock clock;
+    private final ReentrantLock minuteLock = new ReentrantLock();
 
-    public CandleScheduler(CandleCollector collector, CollectorStatus status, Clock clock) {
+    public CandleScheduler(CandleCollector collector, MinuteCollector minutes, CollectorStatus status, Clock clock) {
         this.collector = collector;
+        this.minutes = minutes;
         this.status = status;
         this.clock = clock;
     }
@@ -42,6 +46,20 @@ public class CandleScheduler {
         long t0 = System.currentTimeMillis();
         CandleCollector.Result r = run("hourly", collector::collectAll);
         if (r != null) log.info("collect: {} markets, {} new bars, failed {} ({} s)", r.markets(), r.inserted(), r.failed(), (System.currentTimeMillis() - t0) / 1000);
+    }
+
+    /** 1-minute bars. The first run backfills the history (about a day); runs that come due meanwhile are skipped. */
+    @Scheduled(cron = "${arena.collector.minute-cron}", zone = "UTC")
+    public void minutely() {
+        if (!minuteLock.tryLock()) return;
+        try {
+            long t0 = System.currentTimeMillis();
+            CandleCollector.Result r = run("minute", () -> minutes.collectAll((done, total, market, inserted) -> status.progress("minute", done, total, market, inserted)));
+            if (r != null && (r.inserted() > 5_000 || !r.failed().isEmpty() || System.currentTimeMillis() - t0 > 120_000))
+                log.info("1m collect: {} markets, {} new bars, failed {} ({} s)", r.markets(), r.inserted(), r.failed(), (System.currentTimeMillis() - t0) / 1000);
+        } finally {
+            minuteLock.unlock();
+        }
     }
 
     private CandleCollector.Result run(String kind, Supplier<CandleCollector.Result> job) {

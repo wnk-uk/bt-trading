@@ -33,6 +33,8 @@ h2{font-size:15px;margin:0 0 12px}
 .node .tech{font-size:12px;color:var(--muted)}
 .node .st{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px}
 .node .detail{font-size:12px;color:var(--muted);margin-top:2px}
+.stack{flex:1 1 150px;display:flex;flex-direction:column;gap:6px}
+.stack .node{flex:1 1 auto}
 .arrow{display:flex;align-items:center;color:var(--muted);font-size:18px;padding:0 2px}
 .shared{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:stretch}
 .shared .lbl{align-self:center;font-size:12px;color:var(--muted);min-width:90px}
@@ -92,7 +94,7 @@ td.r,th.r{text-align:right}
 
 <div class="grid cols2">
   <section class="panel">
-    <h2>수집 기록 <span class="muted small">— 이 프로그램이 켜진 뒤부터</span></h2>
+    <h2>1시간봉 수집 기록 <span class="muted small">— 이 프로그램이 켜진 뒤부터 (1분봉은 위 카드)</span></h2>
     <div id="runs"></div>
   </section>
   <section class="panel">
@@ -110,6 +112,7 @@ const STATE = {ok:['정상','--ok'],busy:['작업 중','--busy'],wait:['대기',
 const NODES = {
   upbit:['업비트 시세','공개 REST API · 주문 기능 없음'],
   collector:['1시간봉 수집기','매시 정각 10초 후 · 빈 시간 자동 보충'],
+  minute:['1분봉 수집기','5분마다 · 처음엔 과거 1년 받기'],
   postgres:['PostgreSQL','시세 · 장부 저장 (Docker)'],
   signals:['지표 · 차트 신호','이동평균·RSI·MACD 등'],
   investors:['투자자 200명','JADE 에이전트 · 규칙 기반 판단'],
@@ -117,7 +120,7 @@ const NODES = {
   ollama:['Ollama LLM','서버 1개를 모두가 공유 · RTX 2060'],
   monitor:['모니터','REST + SSE'],
 };
-const FLOW = ['upbit','collector','postgres','signals','investors','paper'];
+const FLOW = ['upbit',['collector','minute'],'postgres','signals','investors','paper'];
 const SHARED = ['ollama','monitor'];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -139,23 +142,31 @@ function node(c){
 function render(s){
   last = s;
   const byId = Object.fromEntries(s.components.map(c => [c.id, c]));
-  $('flow').innerHTML = FLOW.map(id => node(byId[id])).join('<div class="arrow">→</div>');
+  $('flow').innerHTML = FLOW.map(id => Array.isArray(id)
+    ? `<div class="stack">${id.map(x => node(byId[x])).join('')}</div>` : node(byId[id])).join('<div class="arrow">→</div>');
   $('shared').innerHTML = '<span class="lbl">함께 쓰는 서비스</span>' + SHARED.map(id => node(byId[id])).join('');
 
   const c = s.collector, d = s.data;
   const lastRun = c.runs.find(r => r.kind === 'hourly');
+  const minRun = c.running.find(r => r.kind === 'minute');
+  const minLast = c.runs.find(r => r.kind === 'minute');
+  const minute = minRun
+    ? ['1분봉 (과거 1년 받는 중)', `${minRun.done} / ${minRun.total || '-'}종목`, `지금 ${minRun.market || '-'} · 이번에 ${num(minRun.inserted)}봉 저장 · ${kst(minRun.since, true)} 시작`]
+    : ['1분봉', d.latestMinuteBtc ? kst(d.latestMinuteBtc, true) : '-', minLast ? `최근 ${kst(minLast.at)} · ${num(minLast.inserted)}봉 · 실패 ${minLast.failed.length}` : (c.enabled ? `첫 수집 ${kst(c.minuteNext)}` : '수집기 꺼짐')];
   const src = d.candlesBySource || {};
   $('kpis').innerHTML = [
     ['다음 수집', c.enabled ? `<span id="cd">-</span>` : '꺼짐', c.enabled ? kst(c.next) + ' 예정' : '수집기 꺼짐'],
     ['최근 수집', lastRun ? num(lastRun.inserted) + '봉' : '-', lastRun ? `${kst(lastRun.at)} · ${lastRun.markets}종목 · 실패 ${lastRun.failed.length} · ${fix(lastRun.seconds,0)}초` : '기록 없음'],
     ['최신 봉', d.latestBar ? kst(d.latestBar, true) : '-', d.lagHours == null ? '' : d.lagHours === 0 ? '밀린 시간 없음' : `${d.lagHours}시간 밀림`],
     ['지금 수집 중인 종목', num(d.markets), '스테이블코인 ' + c.excluded.length + '개 제외'],
+    minute,
+    ['저장된 1분봉', '약 ' + num(d.minuteRowsEstimate), `${esc(d.minuteSize)} · 추정치(정확한 수는 무거워서 세지 않음)`],
     ['저장된 1시간봉', num(Object.values(src).reduce((a,b)=>a+b,0)), `업비트 직접 ${num(src['upbit-rest'])} · bt에서 가져옴 ${num(src['bt-import'])}`],
   ].map(([k,v,sub]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="k">${esc(sub)}</div></div>`).join('');
   tick();
 
   chart(d.barsPerHour || []);
-  runs(c.runs);
+  runs(c.runs.filter(r => r.kind !== 'minute'));
   resources(s.resources);
   llm(s.ollama);
   $('data').innerHTML = d.up ? `<table>
@@ -228,7 +239,7 @@ function tick(){
   $('clock').textContent = new Date().toLocaleString('ko-KR', {timeZone:'Asia/Seoul', hour12:false, month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit'}) + ' KST';
   const cd = $('cd');
   if (cd && last?.collector.next){
-    if (last.collector.runningSince){ cd.textContent = '수집 중'; return; }
+    if (last.collector.running.some(r => r.kind === 'hourly')){ cd.textContent = '수집 중'; return; }
     const s = Math.max(0, Math.round((new Date(last.collector.next) - Date.now()) / 1000));
     cd.textContent = `${Math.floor(s/60)}분 ${String(s%60).padStart(2,'0')}초`;
   }

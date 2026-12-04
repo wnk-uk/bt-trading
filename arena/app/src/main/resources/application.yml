@@ -1,4 +1,8 @@
 spring:
+  task:
+    scheduling:
+      pool:
+        size: 4   # hourly bars, 1-minute bars and the monitor push run side by side
   datasource:
     url: jdbc:postgresql://127.0.0.1:5432/arena?reWriteBatchedInserts=true
     username: arena
@@ -18,9 +22,11 @@ arena:
     excluded: [KRW-USDT, KRW-USDC, KRW-USDE, KRW-USDG, KRW-USDS, KRW-USD1, KRW-RLUSD, KRW-PYUSD, KRW-EURC]
     backfill: P365D
     gap-window: P7D
+    minute-backfill: P365D   # 1-minute bars: ~24 h to fetch a year for all markets, ~25 GB
   collector:
     enabled: false   # true = live hourly collection (run with --arena.collector.enabled=true)
     cron: "10 0 * * * *"   # 10 s after each hour (UTC)
+    minute-cron: "40 */5 * * * *"   # 1-minute bars every 5 min (first run = history backfill, long)
   monitor:
     ollama-url: http://127.0.0.1:11434
 server:

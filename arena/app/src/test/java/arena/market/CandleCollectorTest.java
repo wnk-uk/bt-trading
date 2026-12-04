@@ -47,6 +47,8 @@ class CandleCollectorTest {
                     .map(t -> candle(market, t)).toList();
         }
 
+        @Override public List<Candle> minuteCandles(String market, Instant to) { return List.of(); }
+
         void hours(String market, Instant fromInclusive, Instant toInclusive) {
             List<Instant> l = bars.computeIfAbsent(market, k -> new ArrayList<>());
             for (Instant t = fromInclusive; !t.isAfter(toInclusive); t = t.plus(1, ChronoUnit.HOURS)) l.add(t);

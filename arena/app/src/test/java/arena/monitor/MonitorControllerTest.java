@@ -36,9 +36,9 @@ class MonitorControllerTest {
         JsonNode s = JsonMapper.builder().build().readTree(r.body());
         List<String> ids = new ArrayList<>();
         for (JsonNode c : s.get("components")) ids.add(c.get("id").asString());
-        assertThat(ids).containsExactly("upbit", "collector", "postgres", "signals", "investors", "ollama", "paper", "monitor");
+        assertThat(ids).containsExactly("upbit", "collector", "minute", "postgres", "signals", "investors", "ollama", "paper", "monitor");
         assertThat(s.at("/data/up").asBoolean()).isTrue();
-        assertThat(s.at("/components/2/state").asString()).isEqualTo("ok"); // postgres
+        assertThat(s.at("/components/3/state").asString()).isEqualTo("ok"); // postgres
         assertThat(s.at("/components/1/state").asString()).isEqualTo("off"); // collector disabled in tests
         assertThat(s.at("/collector/enabled").asBoolean()).isFalse();
         assertThat(s.at("/ollama/up").isBoolean()).isTrue();
