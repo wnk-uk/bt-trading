@@ -229,7 +229,7 @@ function resources(r){
 // What each local model is for (decided in arena/docs/PHASE0_REPORT.md). Update here when roles change.
 const LLM_ROLES = {
   'qwen3.5:9b': ['기본 모델', 'LLM 투자자가 매시 마감 때 살지·팔지 제안을 내는 데 씀. 제안은 Java가 형식·금액·위험을 검사한 뒤에만 반영. 측정: 1건 약 2.4초, VRAM 7.7GB'],
-  'qwen3.5:4b': ['예비 모델', '9b가 느리거나 VRAM이 모자랄 때 대신 씀. 약 15~20% 빠르지만 측정 40건에서 이유에 중국어가 섞인 적 1번, '팔기' 제안 0번. VRAM 5.2GB'],
+  'qwen3.5:4b': ['예비 모델', '9b가 느리거나 VRAM이 모자랄 때 대신 씀. 약 15~20% 빠르지만 측정 40건에서 이유에 중국어가 섞인 적 1번, ‘팔기’ 제안 0번. VRAM 5.2GB'],
 };
 const LLM_NOW = '아직 LLM을 부르는 곳은 없음 — 투자자 연결(Phase 1) 뒤 LLM 투자자 단계(Phase 2)에서 사용. 지금 투자자 판단은 규칙 코드.';
 
