@@ -2,6 +2,7 @@ package arena.market;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -13,7 +14,13 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * 1-minute bar ingestion from Upbit REST into candle_1m. Only completed minutes are stored.
@@ -34,8 +41,15 @@ public class MinuteCollector {
     private final TransactionTemplate tx;
     private final MarketProperties props;
     private final Clock clock;
+    private final int workers;
 
-    public MinuteCollector(UpbitApi upbit, JdbcTemplate db, TransactionTemplate tx, MarketProperties props, Clock clock) {
+    /**
+     * @param workers markets fetched at the same time. Requests wait on network latency, so one worker reaches only
+     *                ~4 req/s; the shared client pacing keeps any number of workers under Upbit's 10 req/s.
+     */
+    public MinuteCollector(UpbitApi upbit, JdbcTemplate db, TransactionTemplate tx, MarketProperties props, Clock clock,
+                           @Value("${arena.collector.minute-workers:2}") int workers) {
+        this.workers = workers;
         this.upbit = upbit;
         this.db = db;
         this.tx = tx;
@@ -48,15 +62,21 @@ public class MinuteCollector {
     /** Every listed, non-excluded KRW market; one market failing does not stop the rest. */
     public CandleCollector.Result collectAll(Progress progress) {
         List<String> markets = upbit.krwMarkets().stream().filter(m -> !props.isExcluded(m)).toList();
-        List<String> failed = new ArrayList<>();
-        long inserted = 0;
-        for (int i = 0; i < markets.size(); i++) {
-            String m = markets.get(i);
-            progress.at(i, markets.size(), m, inserted);
-            try { inserted += collect(m); }
+        List<String> failed = Collections.synchronizedList(new ArrayList<>());
+        AtomicInteger done = new AtomicInteger();
+        AtomicLong inserted = new AtomicLong();
+        ExecutorService pool = Executors.newFixedThreadPool(workers);
+        for (String m : markets) pool.submit(() -> {
+            progress.at(done.get(), markets.size(), m, inserted.get());
+            try { inserted.addAndGet(collect(m)); }
             catch (RuntimeException e) { failed.add(m); log.warn("1m collect {} failed: {}", m, e.getMessage()); }
-        }
-        return new CandleCollector.Result(markets.size(), (int) inserted, failed);
+            done.incrementAndGet();
+        });
+        pool.shutdown();
+        try { while (!pool.awaitTermination(1, TimeUnit.MINUTES)) progress.at(done.get(), markets.size(), null, inserted.get()); }
+        catch (InterruptedException e) { pool.shutdownNow(); Thread.currentThread().interrupt(); throw new IllegalStateException("interrupted", e); }
+        List<String> failedInOrder = markets.stream().filter(failed::contains).toList();
+        return new CandleCollector.Result(markets.size(), (int) inserted.get(), failedInOrder);
     }
 
     /** Fetches minutes after the latest stored one (or the backfill window for a new market). Returns rows inserted. */

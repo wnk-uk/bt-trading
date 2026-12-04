@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** 1-minute collector against a fake exchange and the real PostgreSQL test DB, 3-day backfill window. Test markets are KRW-M*. */
-@SpringBootTest(properties = "arena.market.minute-backfill=P3D")
+@SpringBootTest(properties = {"arena.market.minute-backfill=P3D", "arena.collector.minute-workers=1"})
 class MinuteCollectorTest {
     static final Instant T = Instant.parse("2026-12-01T10:30:20Z"); // minute 10:30 in progress; outside the quiet minutes
 
@@ -68,6 +68,7 @@ class MinuteCollectorTest {
     @Autowired FakeUpbit upbit;
     @Autowired ReplayClock clock;
     @Autowired JdbcTemplate db;
+    @Autowired MarketProperties props;
 
     @BeforeEach void reset() {
         db.update("delete from candle_1m where market like 'KRW-M%' or market = 'KRW-USDT'");
@@ -142,5 +143,17 @@ class MinuteCollectorTest {
         assertThat(r.failed()).containsExactly("KRW-ME");
         assertThat(r.inserted()).isEqualTo(30);
         assertThat(count("KRW-USDT")).isZero();
+    }
+
+    @Test void parallelWorkersStoreEveryMarketCompletely() {
+        MinuteCollector two = new MinuteCollector(upbit, db, new org.springframework.transaction.support.TransactionTemplate(
+                new org.springframework.jdbc.datasource.DataSourceTransactionManager(db.getDataSource())), props, clock, 2);
+        List<String> ms = List.of("KRW-MG", "KRW-MH", "KRW-MI", "KRW-MJ", "KRW-MK");
+        upbit.listed.addAll(ms);
+        for (String m : ms) upbit.minutes(m, minute(-DAY - 100), minute(0), 1);
+        CandleCollector.Result r = two.collectAll((done, total, market, inserted) -> {});
+        assertThat(r.failed()).isEmpty();
+        assertThat(r.inserted()).isEqualTo(5 * (DAY + 100));
+        for (String m : ms) assertThat(count(m)).as(m).isEqualTo(DAY + 100);
     }
 }
