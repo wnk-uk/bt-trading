@@ -4,7 +4,7 @@ import { loadUniverse1h } from './universe1h.mts';
 import { currentHour, hourKey } from './candles1h.mts';
 import { COST, exitSignal, slipFor } from './strategy.mts';
 import { ctxOf, SIGNALS } from './signals.mts';
-import { tickers } from './upbit.mts';
+import { tickers, krwMarkets } from './upbit.mts';
 import {
   CAPITAL, MIN_ORDER, TPSL_MAX_HOURS, choose, LIQ_BIG, LIQ_SMALL, PUMP_LIMIT, BTC_DROP, PAUSE_DD, MEMORY_DAYS, CONFIRM_BARS, detector, getLeagueStart, loadInvestors, loadTechniqueStats, prefixer, signalArray,
   type Account, type AcctTrade, type InvestorExit, type Pick,
@@ -140,7 +140,9 @@ export async function hourClose(path?: string): Promise<CloseLog> {
 
     // 2) 현재가
     const open = db.prepare('SELECT * FROM league_trades WHERE exit_at IS NULL').all() as LiveTrade[];
-    const need = [...new Set([...open.map((t) => t.market), ...[...cands.values()].flatMap((l) => l.map((c) => c.market))])];
+    // 상장 폐지된 종목은 현재가 요청에서 뺀다 (하나라도 섞이면 업비트가 요청 전체를 404로 거절 — 2026-11-30 KRW-BLUR로 마감 처리가 4일 멈춤)
+    const listed = new Set((await krwMarkets()).map((m) => m.market));
+    const need = [...new Set([...open.map((t) => t.market), ...[...cands.values()].flatMap((l) => l.map((c) => c.market))])].filter((m) => listed.has(m));
     const tk = await tickers(need);
     const now = new Date().toISOString();
     const price = new Map([...tk].map(([m, t]) => [m, t.trade_price]));
@@ -150,6 +152,13 @@ export async function hourClose(path?: string): Promise<CloseLog> {
     // 3) 마감 기준 매도: 보유 시간 끝 / 익절·손절 기법의 최대 보유 시간 / 종가가 20시간선 아래
     const soldToday = new Map<number, Set<string>>();
     for (const t of open) {
+      if (!listed.has(t.market)) { // 상장 폐지: 더 거래할 수 없으므로 마지막 1시간봉 종가로 정리
+        const last = byMarket.get(t.market)?.bars.at(-1);
+        sellRow(db, t, (last?.close ?? t.base_price) * (1 - t.slip), `상장 폐지 — 마지막 1시간봉(${last?.date ?? '없음'}) 종가로 정리`, now);
+        (soldToday.get(t.investor_id) ?? soldToday.set(t.investor_id, new Set()).get(t.investor_id)!).add(t.market);
+        log.sells++;
+        continue;
+      }
       const exit = JSON.parse(t.exit) as InvestorExit, s = byMarket.get(t.market), p = price.get(t.market);
       if (!s || p == null) continue;
       const held = (Date.parse(barDate) - Date.parse(t.entry_bar)) / 3_600_000; // 산 봉부터 마감 봉까지 시간
