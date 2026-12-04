@@ -117,7 +117,7 @@ const NODES = {
   signals:['지표 · 차트 신호','이동평균·RSI·MACD 등'],
   investors:['투자자 200명','JADE 에이전트 · 규칙 기반 판단'],
   paper:['가상 체결 · 장부','수수료·슬리피지 포함, 중복 방지'],
-  ollama:['Ollama LLM','서버 1개를 모두가 공유 · RTX 2060'],
+  ollama:['Ollama LLM','투자자 판단 제안용 · 서버 1개를 모두가 공유 · RTX 2060'],
   monitor:['모니터','REST + SSE'],
 };
 const FLOW = ['upbit',['collector','minute'],'postgres','signals','investors','paper'];
@@ -226,13 +226,27 @@ function resources(r){
     `<div class="muted small">Java 스레드 ${r.threads}개</div>`;
 }
 
+// What each local model is for (decided in arena/docs/PHASE0_REPORT.md). Update here when roles change.
+const LLM_ROLES = {
+  'qwen3.5:9b': ['기본 모델', 'LLM 투자자가 매시 마감 때 살지·팔지 제안을 내는 데 씀. 제안은 Java가 형식·금액·위험을 검사한 뒤에만 반영. 측정: 1건 약 2.4초, VRAM 7.7GB'],
+  'qwen3.5:4b': ['예비 모델', '9b가 느리거나 VRAM이 모자랄 때 대신 씀. 약 15~20% 빠르지만 측정 40건에서 이유에 중국어가 섞인 적 1번, '팔기' 제안 0번. VRAM 5.2GB'],
+};
+const LLM_NOW = '아직 LLM을 부르는 곳은 없음 — 투자자 연결(Phase 1) 뒤 LLM 투자자 단계(Phase 2)에서 사용. 지금 투자자 판단은 규칙 코드.';
+
 function llm(o){
   if (!o.up){ $('llm').innerHTML = `<div><span style="color:var(--down)">● 연결 안 됨</span> <span class="muted small">${esc(o.url)} · arena/scripts/ollama.bat 으로 켭니다</span></div>`; return; }
+  const loadedNames = new Set(o.loaded.map(m => m.name));
   const loaded = o.loaded.length ? o.loaded.map(m => `<div class="tag">${esc(m.name)} · ${fix(m.vramGb)}GB GPU / ${fix(m.sizeGb)}GB · ${kst(m.until)}까지 유지</div>`).join('')
     : '<span class="muted small">적재된 모델 없음 — 첫 요청 때 올라갑니다</span>';
+  const models = o.installed.map(n => {
+    const [role, why] = LLM_ROLES[n] || ['용도 미정', '설치만 되어 있고 쓰는 곳이 정해지지 않음'];
+    return `<tr><td><b>${esc(n)}</b>${loadedNames.has(n) ? ' <span style="color:var(--ok)" class="small">● 적재됨</span>' : ''}<div class="small muted">${esc(role)}</div></td>
+      <td class="small">${esc(why)}</td></tr>`;
+  }).join('');
   $('llm').innerHTML = `<div style="margin-bottom:8px"><span style="color:var(--ok)">● 실행 중</span> <span class="muted small">v${esc(o.version)} · ${esc(o.url)}</span></div>
-    <div class="small muted">지금 메모리에 올라간 모델</div><div class="tags" style="margin:4px 0 10px">${loaded}</div>
-    <div class="small muted">설치된 모델</div><div class="tags" style="margin-top:4px">${o.installed.map(n => `<span class="tag">${esc(n)}</span>`).join('')}</div>`;
+    <div class="small muted" style="margin-bottom:8px">${LLM_NOW}</div>
+    <table><tr><th style="width:34%">모델</th><th>목적</th></tr>${models}</table>
+    <div class="small muted" style="margin-top:10px">지금 메모리에 올라간 모델</div><div class="tags" style="margin-top:4px">${loaded}</div>`;
 }
 
 function tick(){
