@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** 1-minute collector against a fake exchange and the real PostgreSQL test DB, 3-day backfill window. Test markets are KRW-M*. */
-@SpringBootTest(properties = {"arena.market.minute-backfill=P3D", "arena.collector.minute-workers=1"})
+@SpringBootTest(properties = {"arena.market.minute-backfill=P3D", "arena.collector.minute-workers=1", "arena.collector.minute-chunk=P1D"})
 class MinuteCollectorTest {
     static final Instant T = Instant.parse("2026-12-01T10:30:20Z"); // minute 10:30 in progress; outside the quiet minutes
 
@@ -131,6 +131,17 @@ class MinuteCollectorTest {
         assertThat(upbit.calls.get()).isLessThanOrEqualTo(4); // 3 day-chunks + the remainder
     }
 
+    @Test void longChunkCoversManyQuietDaysPerRequest() {
+        MinuteCollector month = new MinuteCollector(upbit, db, new org.springframework.transaction.support.TransactionTemplate(
+                new org.springframework.jdbc.datasource.DataSourceTransactionManager(db.getDataSource())), props, clock, 1, java.time.Duration.ofDays(30));
+        upbit.minutes("KRW-ML", minute(-3 * DAY + 7), minute(-1), 97); // ~44 bars in the 3-day window
+        upbit.minutes("KRW-MM", minute(-3 * DAY), minute(0), 1);         // busy market in the same window
+        assertThat(month.collect("KRW-ML")).isEqualTo(upbit.bars.get("KRW-ML").size());
+        assertThat(upbit.calls.get()).isEqualTo(1); // one page instead of one per day
+        assertThat(month.collect("KRW-MM")).isEqualTo(3 * DAY);
+        assertThat(latest("KRW-MM")).isEqualTo(minute(-1));
+    }
+
     @Test void collectAllSkipsStablecoinsReportsProgressAndIsolatesFailures() {
         upbit.listed.addAll(List.of("KRW-ME", "KRW-USDT", "KRW-MF"));
         upbit.minutes("KRW-ME", minute(-30), minute(0), 1);
@@ -147,7 +158,7 @@ class MinuteCollectorTest {
 
     @Test void parallelWorkersStoreEveryMarketCompletely() {
         MinuteCollector two = new MinuteCollector(upbit, db, new org.springframework.transaction.support.TransactionTemplate(
-                new org.springframework.jdbc.datasource.DataSourceTransactionManager(db.getDataSource())), props, clock, 2);
+                new org.springframework.jdbc.datasource.DataSourceTransactionManager(db.getDataSource())), props, clock, 2, java.time.Duration.ofDays(1));
         List<String> ms = List.of("KRW-MG", "KRW-MH", "KRW-MI", "KRW-MJ", "KRW-MK");
         upbit.listed.addAll(ms);
         for (String m : ms) upbit.minutes(m, minute(-DAY - 100), minute(0), 1);

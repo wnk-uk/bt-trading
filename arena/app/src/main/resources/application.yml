@@ -27,7 +27,8 @@ arena:
     enabled: false   # true = live hourly collection (run with --arena.collector.enabled=true)
     cron: "10 0 * * * *"   # 10 s after each hour (UTC)
     minute-cron: "40 */5 * * * *"   # 1-minute bars every 5 min (first run = history backfill, long)
-    minute-workers: 2   # markets fetched at once (1 worker ~750 bars/s, latency-bound)
+    minute-workers: 2   # markets fetched at once (shared request pace stays under 10 req/s)
+    minute-chunk: P30D  # history per request batch/transaction; 1 day wasted requests on quiet markets (~85 bars/request)
   monitor:
     ollama-url: http://127.0.0.1:11434
 server:

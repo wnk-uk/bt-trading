@@ -24,14 +24,13 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * 1-minute bar ingestion from Upbit REST into candle_1m. Only completed minutes are stored.
- * History is fetched oldest-first in one-day chunks, each chunk written in its own transaction: the latest stored
+ * History is fetched oldest-first in chunks (default 30 days), each chunk written in its own transaction: the latest stored
  * minute only advances after everything before it is stored, so an interrupted backfill resumes where it stopped
  * without leaving a hole. Minutes without trades have no Upbit bar, so missing minutes are normal (no gap check).
  */
 @Service
 public class MinuteCollector {
     private static final Logger log = LoggerFactory.getLogger(MinuteCollector.class);
-    static final Duration CHUNK = Duration.ofDays(1);
     /** Backfill pauses in minutes 0..QUIET-1 of each hour, when the hourly collectors (this app and bt) run. */
     static final int QUIET = 5;
     private static final String INSERT = "insert into candle_1m (market, open_time, open, high, low, close, volume, value) "
@@ -42,14 +41,19 @@ public class MinuteCollector {
     private final MarketProperties props;
     private final Clock clock;
     private final int workers;
+    private final Duration chunk;
 
     /**
-     * @param workers markets fetched at the same time. Requests wait on network latency, so one worker reaches only
-     *                ~4 req/s; the shared client pacing keeps any number of workers under Upbit's 10 req/s.
+     * @param workers markets fetched at the same time, so the shared request pace (under Upbit's 10 req/s) stays busy
+     *                while another market is being written to the DB
+     * @param chunk   history window fetched and stored per transaction. Every chunk costs at least one request, so a
+     *                long chunk lets one 200-bar page cover many days of a thinly traded market (1 day measured ~85 bars/request)
      */
     public MinuteCollector(UpbitApi upbit, JdbcTemplate db, TransactionTemplate tx, MarketProperties props, Clock clock,
-                           @Value("${arena.collector.minute-workers:2}") int workers) {
+                           @Value("${arena.collector.minute-workers:2}") int workers,
+                           @Value("${arena.collector.minute-chunk:P30D}") Duration chunk) {
         this.workers = workers;
+        this.chunk = chunk;
         this.upbit = upbit;
         this.db = db;
         this.tx = tx;
@@ -86,7 +90,7 @@ public class MinuteCollector {
         Instant after = latest != null ? latest.toInstant() : now.minus(props.minuteBackfill()).minus(1, ChronoUnit.MINUTES);
         int total = 0;
         while (after.plus(1, ChronoUnit.MINUTES).isBefore(now)) { // some completed minute after `after` may exist
-            Instant end = after.plus(CHUNK).plus(1, ChronoUnit.MINUTES);
+            Instant end = after.plus(chunk).plus(1, ChronoUnit.MINUTES);
             if (end.isAfter(now)) end = now;
             boolean backfill = Duration.between(after, now).toHours() >= 1;
             total += store(market, after, end, fetch(market, after, end, backfill));
