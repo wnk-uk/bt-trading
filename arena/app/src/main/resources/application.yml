@@ -1,6 +1,4 @@
 spring:
-  main:
-    web-application-type: none
   datasource:
     url: jdbc:postgresql://127.0.0.1:5432/arena?reWriteBatchedInserts=true
     username: arena
@@ -23,6 +21,11 @@ arena:
   collector:
     enabled: false   # true = live hourly collection (run with --arena.collector.enabled=true)
     cron: "10 0 * * * *"   # 10 s after each hour (UTC)
+  monitor:
+    ollama-url: http://127.0.0.1:11434
+server:
+  address: 127.0.0.1   # monitor page, local only
+  port: 8080
 logging:
   level:
     root: WARN

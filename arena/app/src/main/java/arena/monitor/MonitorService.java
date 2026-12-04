@@ -1,0 +1,247 @@
+package arena.monitor;
+
+import arena.market.CollectorStatus;
+import arena.market.MarketProperties;
+import arena.signal.Signals;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.support.CronExpression;
+import org.springframework.stereotype.Service;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.lang.management.ManagementFactory;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * One status snapshot of the whole system for the monitor page: architecture components with live state,
+ * collector runs, stored data, local LLM server and machine resources. Read-only; every probe has a short timeout
+ * and a failure only marks that part as down. Heavy counts are cached.
+ */
+@Service
+public class MonitorService {
+    private final JdbcTemplate db;
+    private final CollectorStatus collector;
+    private final MarketProperties market;
+    private final Clock clock;
+    private final boolean collectorEnabled;
+    private final String cron;
+    private final String ollamaUrl;
+    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofMillis(800)).build();
+    private final JsonMapper json = JsonMapper.builder().build();
+    private final Instant startedAt;
+
+    private Map<String, Object> slowCache;
+    private Instant slowAt = Instant.EPOCH;
+    private Map<String, Object> gpuCache;
+    private Instant gpuAt = Instant.EPOCH;
+
+    public MonitorService(JdbcTemplate db, CollectorStatus collector, MarketProperties market, Clock clock,
+                          @Value("${arena.collector.enabled}") boolean collectorEnabled,
+                          @Value("${arena.collector.cron}") String cron,
+                          @Value("${arena.monitor.ollama-url}") String ollamaUrl) {
+        this.db = db;
+        this.collector = collector;
+        this.market = market;
+        this.clock = clock;
+        this.collectorEnabled = collectorEnabled;
+        this.cron = cron;
+        this.ollamaUrl = ollamaUrl;
+        this.startedAt = clock.instant();
+    }
+
+    public synchronized Map<String, Object> snapshot() {
+        Instant now = clock.instant();
+        Map<String, Object> s = new LinkedHashMap<>();
+        s.put("now", now.toString());
+        s.put("startedAt", startedAt.toString());
+        Map<String, Object> coll = collector(now);
+        Map<String, Object> data = data(now);
+        Map<String, Object> llm = ollama();
+        Map<String, Object> res = resources();
+        s.put("components", components(now, coll, data, llm));
+        s.put("collector", coll);
+        s.put("data", data);
+        s.put("ollama", llm);
+        s.put("resources", res);
+        return s;
+    }
+
+    // ---------- collector ----------
+    private Map<String, Object> collector(Instant now) {
+        Map<String, Object> c = new LinkedHashMap<>();
+        c.put("enabled", collectorEnabled);
+        c.put("cron", cron);
+        c.put("next", collectorEnabled ? CronExpression.parse(cron).next(now.atZone(ZoneOffset.UTC)).toInstant().toString() : null);
+        Instant running = collector.runningSince();
+        c.put("runningSince", running == null ? null : running.toString());
+        c.put("runningKind", collector.runningKind());
+        List<Map<String, Object>> runs = new ArrayList<>();
+        for (CollectorStatus.Run r : collector.recent()) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("at", r.at().toString());
+            m.put("kind", r.kind());
+            m.put("markets", r.markets());
+            m.put("inserted", r.inserted());
+            m.put("failed", r.failed());
+            m.put("seconds", r.millis() / 1000.0);
+            m.put("error", r.error());
+            runs.add(m);
+        }
+        c.put("runs", runs);
+        c.put("excluded", market.excluded());
+        return c;
+    }
+
+    // ---------- stored data ----------
+    private Map<String, Object> data(Instant now) {
+        Map<String, Object> d = new LinkedHashMap<>();
+        try {
+            long t0 = System.nanoTime();
+            Timestamp latest = db.queryForObject("select max(open_time) from market_candle where interval = '1h'", Timestamp.class);
+            d.put("pingMs", (System.nanoTime() - t0) / 1_000_000.0);
+            d.put("up", true);
+            d.put("latestBar", latest == null ? null : latest.toInstant().toString());
+            // completed bar expected = previous hour; lag counts hours behind that
+            Instant expected = now.truncatedTo(ChronoUnit.HOURS).minus(1, ChronoUnit.HOURS);
+            d.put("lagHours", latest == null ? null : Math.max(0, Duration.between(latest.toInstant(), expected).toHours()));
+            Instant from = now.truncatedTo(ChronoUnit.HOURS).minus(48, ChronoUnit.HOURS);
+            List<Map<String, Object>> hours = new ArrayList<>();
+            db.query("select open_time, count(*) n from market_candle where interval = '1h' and open_time >= ? group by open_time order by open_time",
+                    rs -> { hours.add(Map.of("t", rs.getTimestamp(1).toInstant().toString(), "n", rs.getInt(2))); }, Timestamp.from(from));
+            d.put("barsPerHour", hours);
+            d.putAll(slow(now));
+        } catch (RuntimeException e) {
+            d.put("up", false);
+            d.put("error", String.valueOf(e.getMessage()));
+        }
+        return d;
+    }
+
+    /** Full-table counts: refreshed at most every 60 s. */
+    private Map<String, Object> slow(Instant now) {
+        if (slowCache != null && Duration.between(slowAt, now).getSeconds() < 60) return slowCache;
+        Map<String, Object> m = new LinkedHashMap<>();
+        Map<String, Long> bySource = new LinkedHashMap<>();
+        db.query("select source, count(*) from market_candle group by source order by source", rs -> { bySource.put(rs.getString(1), rs.getLong(2)); });
+        m.put("candlesBySource", bySource);
+        m.put("markets", db.queryForObject("select count(distinct market) from market_candle where interval = '1h' and open_time >= now() - interval '2 hours'", Long.class));
+        m.put("sessions", db.queryForObject("select count(*) from simulation_session", Long.class));
+        m.put("orders", db.queryForObject("select count(*) from trade_order", Long.class));
+        m.put("fills", db.queryForObject("select count(*) from trade_fill", Long.class));
+        m.put("dbSize", db.queryForObject("select pg_size_pretty(pg_database_size(current_database()))", String.class));
+        m.put("countedAt", now.toString());
+        slowCache = m;
+        slowAt = now;
+        return m;
+    }
+
+    // ---------- local LLM ----------
+    private Map<String, Object> ollama() {
+        Map<String, Object> o = new LinkedHashMap<>();
+        o.put("url", ollamaUrl);
+        try {
+            o.put("version", get("/api/version").path("version").asString());
+            o.put("up", true);
+            List<Map<String, Object>> loaded = new ArrayList<>();
+            for (JsonNode m : get("/api/ps").path("models"))
+                loaded.add(Map.of("name", m.path("name").asString(), "sizeGb", m.path("size").asLong() / 1e9,
+                        "vramGb", m.path("size_vram").asLong() / 1e9, "until", m.path("expires_at").asString()));
+            o.put("loaded", loaded);
+            List<String> installed = new ArrayList<>();
+            for (JsonNode m : get("/api/tags").path("models")) installed.add(m.path("name").asString());
+            o.put("installed", installed);
+        } catch (Exception e) {
+            o.put("up", false);
+            o.put("error", e.getClass().getSimpleName());
+        }
+        return o;
+    }
+
+    private JsonNode get(String path) throws Exception {
+        HttpRequest req = HttpRequest.newBuilder(URI.create(ollamaUrl + path)).timeout(Duration.ofMillis(1500)).GET().build();
+        HttpResponse<String> r = http.send(req, HttpResponse.BodyHandlers.ofString());
+        if (r.statusCode() != 200) throw new IllegalStateException("HTTP " + r.statusCode());
+        return json.readTree(r.body());
+    }
+
+    // ---------- machine ----------
+    private Map<String, Object> resources() {
+        Map<String, Object> r = new LinkedHashMap<>();
+        var os = (com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
+        Runtime rt = Runtime.getRuntime();
+        r.put("cpuPct", Math.max(0, os.getCpuLoad()) * 100);
+        r.put("cores", os.getAvailableProcessors());
+        r.put("ramUsedGb", (os.getTotalMemorySize() - os.getFreeMemorySize()) / 1e9);
+        r.put("ramTotalGb", os.getTotalMemorySize() / 1e9);
+        r.put("heapUsedMb", (rt.totalMemory() - rt.freeMemory()) / 1e6);
+        r.put("heapMaxMb", rt.maxMemory() / 1e6);
+        r.put("threads", ManagementFactory.getThreadMXBean().getThreadCount());
+        r.put("gpu", gpu());
+        return r;
+    }
+
+    /** nvidia-smi, refreshed at most every 5 s; null when there is no NVIDIA GPU/driver. */
+    private Map<String, Object> gpu() {
+        Instant now = Instant.now();
+        if (Duration.between(gpuAt, now).getSeconds() < 5) return gpuCache;
+        gpuAt = now;
+        try {
+            Process p = new ProcessBuilder("nvidia-smi", "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu",
+                    "--format=csv,noheader,nounits").redirectErrorStream(true).start();
+            if (!p.waitFor(3, TimeUnit.SECONDS)) { p.destroyForcibly(); return gpuCache = null; }
+            String[] f = new String(p.getInputStream().readAllBytes()).trim().split("\\R")[0].split(",\\s*");
+            Map<String, Object> g = new LinkedHashMap<>();
+            g.put("name", f[0]);
+            g.put("utilPct", Double.parseDouble(f[1]));
+            g.put("memUsedMb", Double.parseDouble(f[2]));
+            g.put("memTotalMb", Double.parseDouble(f[3]));
+            g.put("tempC", Double.parseDouble(f[4]));
+            return gpuCache = g;
+        } catch (Exception e) {
+            return gpuCache = null;
+        }
+    }
+
+    // ---------- architecture ----------
+    private List<Map<String, Object>> components(Instant now, Map<String, Object> coll, Map<String, Object> data, Map<String, Object> llm) {
+        @SuppressWarnings("unchecked") List<Map<String, Object>> runs = (List<Map<String, Object>>) coll.get("runs");
+        Map<String, Object> last = runs.stream().filter(r -> "hourly".equals(r.get("kind"))).findFirst().orElse(null);
+        boolean recent = last != null && Duration.between(Instant.parse((String) last.get("at")), now).toMinutes() < 70;
+        boolean lastOk = last != null && last.get("error") == null && ((List<?>) last.get("failed")).isEmpty();
+        boolean dbUp = Boolean.TRUE.equals(data.get("up"));
+
+        List<Map<String, Object>> c = new ArrayList<>();
+        String upbit = !collectorEnabled ? "off" : last == null ? "wait" : !recent ? "down" : lastOk ? "ok" : "warn";
+        c.add(comp("upbit", upbit, last == null ? "응답 기록 없음" : lastOk ? "최근 응답 정상" : "일부 실패"));
+        String col = !collectorEnabled ? "off" : coll.get("runningSince") != null ? "busy" : last == null ? "wait" : recent ? (lastOk ? "ok" : "warn") : "down";
+        c.add(comp("collector", col, !collectorEnabled ? "꺼짐 (--arena.collector.enabled=true 로 켬)"
+                : coll.get("runningSince") != null ? "수집 중" : last == null ? "첫 수집 대기" : "최근 " + last.get("inserted") + "봉 저장"));
+        c.add(comp("postgres", dbUp ? "ok" : "down", dbUp ? "응답 " + String.format("%.1f", (Double) data.get("pingMs")) + "ms · " + data.get("dbSize") : "연결 실패"));
+        c.add(comp("signals", "ok", Signals.ALL.size() + "개 신호 · bt와 결과 동일 검증"));
+        c.add(comp("investors", "planned", "다음 작업 (Phase 1)"));
+        boolean llmUp = Boolean.TRUE.equals(llm.get("up"));
+        c.add(comp("ollama", llmUp ? "ok" : "down", llmUp ? (((List<?>) llm.get("loaded")).isEmpty() ? "대기 (모델 미적재)" : "모델 적재됨") : "연결 실패"));
+        c.add(comp("paper", dbUp ? "ok" : "down", "세션 " + data.getOrDefault("sessions", "-") + " · 체결 " + data.getOrDefault("fills", "-")));
+        c.add(comp("monitor", "ok", "이 화면"));
+        return c;
+    }
+
+    private static Map<String, Object> comp(String id, String state, String detail) {
+        return Map.of("id", id, "state", state, "detail", detail);
+    }
+}

@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arena 모니터</title>
+<style>
+:root{
+  --bg:#f6f7f9;--card:#fff;--fg:#16181d;--muted:#5d6472;--border:#e2e5ea;--soft:#f0f2f5;
+  --ok:#1f9d55;--busy:#0e8fa8;--warn:#c98a00;--down:#d23b3b;--off:#8a909c;--accent:#3b6fd9;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1115;--card:#171a20;--fg:#e7e9ee;--muted:#9aa1ae;--border:#2a2f38;--soft:#1f232b;
+  --ok:#3ccf7d;--busy:#35c2dc;--warn:#e7b43a;--down:#f06363;--off:#7d8491;--accent:#6c95f0;}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 "IBM Plex Sans KR","Malgun Gothic",system-ui,sans-serif}
+main{max-width:1240px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:16px}
+h1{font-size:20px;margin:0}
+h2{font-size:15px;margin:0 0 12px}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:var(--soft);font-size:12px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--off);flex:none}
+.panel{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px}
+.grid{display:grid;gap:16px}
+@media(min-width:900px){.cols2{grid-template-columns:3fr 2fr}}
+/* architecture */
+.flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px}
+.node{flex:1 1 150px;min-width:150px;border:1px solid var(--border);border-left:4px solid var(--off);border-radius:10px;padding:10px 12px;background:var(--card)}
+.node.planned{border-style:dashed;border-left-style:dashed;opacity:.75}
+.node b{display:block;font-size:14px}
+.node .tech{font-size:12px;color:var(--muted)}
+.node .st{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px}
+.node .detail{font-size:12px;color:var(--muted);margin-top:2px}
+.arrow{display:flex;align-items:center;color:var(--muted);font-size:18px;padding:0 2px}
+.shared{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:stretch}
+.shared .lbl{align-self:center;font-size:12px;color:var(--muted);min-width:90px}
+@media(max-width:700px){.flow{flex-direction:column}.arrow{justify-content:center;transform:rotate(90deg);height:18px}.node{min-width:0}}
+/* kpis */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpi{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 14px}
+.kpi .v{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.kpi .k{font-size:12px;color:var(--muted)}
+/* chart */
+svg text{fill:var(--muted);font-size:11px}
+/* table */
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--border);font-size:13px}
+th{color:var(--muted);font-weight:500;font-size:12px}
+td.r,th.r{text-align:right}
+/* meters */
+.meter{margin-bottom:10px}
+.meter .row{display:flex;justify-content:space-between;font-size:13px}
+.bar{height:8px;border-radius:4px;background:var(--soft);overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:4px;transition:width .4s}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{padding:2px 8px;border-radius:6px;background:var(--soft);font-size:12px}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>
+    <h1>Arena 모니터</h1>
+    <div class="muted small">업비트 원화마켓 · 가상매매 연구 시스템 (실주문 없음)</div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <span class="pill" id="conn"><span class="dot"></span><span>연결 중…</span></span>
+    <span class="pill" id="clock">-</span>
+  </div>
+</header>
+
+<section class="panel">
+  <h2>구조 <span class="muted small">— 왼쪽에서 오른쪽으로 데이터가 흐릅니다. 점선 칸은 아직 만들지 않은 부분.</span></h2>
+  <div class="flow" id="flow"></div>
+  <div class="shared" id="shared"><span class="lbl">함께 쓰는 서비스</span></div>
+</section>
+
+<section class="kpis" id="kpis" style="margin-bottom:16px"></section>
+
+<div class="grid cols2">
+  <section class="panel">
+    <h2>시간별 저장된 봉 <span class="muted small">— 최근 48시간, 정상이면 매시 약 290종목</span></h2>
+    <div id="chart"></div>
+  </section>
+  <section class="panel">
+    <h2>컴퓨터 자원</h2>
+    <div id="res"></div>
+  </section>
+</div>
+
+<div class="grid cols2">
+  <section class="panel">
+    <h2>수집 기록 <span class="muted small">— 이 프로그램이 켜진 뒤부터</span></h2>
+    <div id="runs"></div>
+  </section>
+  <section class="panel">
+    <h2>로컬 LLM (Ollama)</h2>
+    <div id="llm"></div>
+    <h2 style="margin-top:16px">저장 데이터</h2>
+    <div id="data"></div>
+  </section>
+</div>
+<div class="muted small">3초마다 자동 갱신 · 서버 <span id="since">-</span>부터 실행 중</div>
+</main>
+
+<script>
+const STATE = {ok:['정상','--ok'],busy:['작업 중','--busy'],wait:['대기','--off'],warn:['주의','--warn'],down:['중단','--down'],off:['꺼짐','--off'],planned:['예정','--off']};
+const NODES = {
+  upbit:['업비트 시세','공개 REST API · 주문 기능 없음'],
+  collector:['1시간봉 수집기','매시 정각 10초 후 · 빈 시간 자동 보충'],
+  postgres:['PostgreSQL','시세 · 장부 저장 (Docker)'],
+  signals:['지표 · 차트 신호','이동평균·RSI·MACD 등'],
+  investors:['투자자 200명','JADE 에이전트 · 규칙 기반 판단'],
+  paper:['가상 체결 · 장부','수수료·슬리피지 포함, 중복 방지'],
+  ollama:['Ollama LLM','서버 1개를 모두가 공유 · RTX 2060'],
+  monitor:['모니터','REST + SSE'],
+};
+const FLOW = ['upbit','collector','postgres','signals','investors','paper'];
+const SHARED = ['ollama','monitor'];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const kst = (iso, withDate) => iso ? new Date(iso).toLocaleString('ko-KR', {timeZone:'Asia/Seoul', hour12:false,
+  ...(withDate ? {month:'numeric', day:'numeric'} : {}), hour:'2-digit', minute:'2-digit', ...(withDate ? {} : {second:'2-digit'})}) : '-';
+const num = n => n == null ? '-' : Number(n).toLocaleString('ko-KR');
+const fix = (n, d=1) => n == null ? '-' : Number(n).toFixed(d);
+let last = null;
+
+function node(c){
+  const [name, tech] = NODES[c.id] || [c.id, ''];
+  const [label, color] = STATE[c.state] || [c.state, '--off'];
+  return `<div class="node ${c.state==='planned'?'planned':''}" style="border-left-color:var(${color})">
+    <b>${esc(name)}</b><div class="tech">${esc(tech)}</div>
+    <div class="st"><span class="dot" style="background:var(${color})"></span>${label}</div>
+    <div class="detail">${esc(c.detail)}</div></div>`;
+}
+
+function render(s){
+  last = s;
+  const byId = Object.fromEntries(s.components.map(c => [c.id, c]));
+  $('flow').innerHTML = FLOW.map(id => node(byId[id])).join('<div class="arrow">→</div>');
+  $('shared').innerHTML = '<span class="lbl">함께 쓰는 서비스</span>' + SHARED.map(id => node(byId[id])).join('');
+
+  const c = s.collector, d = s.data;
+  const lastRun = c.runs.find(r => r.kind === 'hourly');
+  const src = d.candlesBySource || {};
+  $('kpis').innerHTML = [
+    ['다음 수집', c.enabled ? `<span id="cd">-</span>` : '꺼짐', c.enabled ? kst(c.next) + ' 예정' : '수집기 꺼짐'],
+    ['최근 수집', lastRun ? num(lastRun.inserted) + '봉' : '-', lastRun ? `${kst(lastRun.at)} · ${lastRun.markets}종목 · 실패 ${lastRun.failed.length} · ${fix(lastRun.seconds,0)}초` : '기록 없음'],
+    ['최신 봉', d.latestBar ? kst(d.latestBar, true) : '-', d.lagHours == null ? '' : d.lagHours === 0 ? '밀린 시간 없음' : `${d.lagHours}시간 밀림`],
+    ['지금 수집 중인 종목', num(d.markets), '스테이블코인 ' + c.excluded.length + '개 제외'],
+    ['저장된 1시간봉', num(Object.values(src).reduce((a,b)=>a+b,0)), `업비트 직접 ${num(src['upbit-rest'])} · bt에서 가져옴 ${num(src['bt-import'])}`],
+  ].map(([k,v,sub]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="k">${esc(sub)}</div></div>`).join('');
+  tick();
+
+  chart(d.barsPerHour || []);
+  runs(c.runs);
+  resources(s.resources);
+  llm(s.ollama);
+  $('data').innerHTML = d.up ? `<table>
+    <tr><td>DB 크기</td><td class="r">${esc(d.dbSize)}</td></tr>
+    <tr><td>가상매매 세션</td><td class="r">${num(d.sessions)}</td></tr>
+    <tr><td>주문 / 체결</td><td class="r">${num(d.orders)} / ${num(d.fills)}</td></tr>
+    <tr><td>DB 응답</td><td class="r">${fix(d.pingMs)}ms</td></tr></table>` : `<span style="color:var(--down)">DB 연결 실패: ${esc(d.error)}</span>`;
+  $('since').textContent = kst(s.startedAt, true);
+}
+
+function chart(rows){
+  const W = 640, H = 170, pad = 24, n = 48;
+  const max = Math.max(300, ...rows.map(r => r.n));
+  const bw = (W - pad) / n;
+  const map = Object.fromEntries(rows.map(r => [r.t, r.n]));
+  const start = new Date(); start.setUTCMinutes(0,0,0); start.setUTCHours(start.getUTCHours() - 48);
+  let bars = '', labels = '';
+  for (let i = 0; i < n; i++){
+    const t = new Date(start.getTime() + i * 3600e3), key = t.toISOString().replace('.000Z','Z');
+    const v = map[key] ?? 0, h = (v / max) * (H - 30);
+    const col = v === 0 ? 'var(--down)' : v < 250 ? 'var(--warn)' : 'var(--accent)';
+    bars += `<rect x="${pad + i*bw + 1}" y="${H - 18 - h}" width="${bw - 2}" height="${Math.max(h, v === 0 ? 2 : 0)}" rx="1.5" fill="${col}"><title>${kst(key, true)} · ${v}종목</title></rect>`;
+    const kh = (t.getUTCHours() + 9) % 24;
+    if (kh % 6 === 0) labels += `<text x="${pad + i*bw + bw/2}" y="${H - 4}" text-anchor="middle">${kh}시</text>`;
+  }
+  const y = H - 18 - (290 / max) * (H - 30);
+  $('chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="시간별 저장된 봉 수">
+    <line x1="${pad}" x2="${W}" y1="${y}" y2="${y}" stroke="var(--border)" stroke-dasharray="4 3"/>
+    <text x="0" y="${y + 4}">290</text>${bars}${labels}</svg>
+    <div class="muted small">마지막 칸(진행 중인 봉)은 다음 정각에 채워집니다. 막대가 빨갛게 비면 그 시간이 저장되지 않은 것.</div>`;
+}
+
+function runs(list){
+  if (!list.length){ $('runs').innerHTML = '<div class="muted">아직 기록 없음</div>'; return; }
+  $('runs').innerHTML = `<table><tr><th>시각</th><th>종류</th><th class="r">종목</th><th class="r">저장</th><th class="r">실패</th><th class="r">소요</th></tr>` +
+    list.slice(0, 12).map(r => `<tr><td>${kst(r.at, true)}</td><td>${r.kind === 'gap' ? '빈 시간 보충' : '정시 수집'}</td>
+      <td class="r">${r.markets}</td><td class="r">${num(r.inserted)}</td>
+      <td class="r" style="${r.failed.length || r.error ? 'color:var(--down)' : ''}" title="${esc(r.error || r.failed.join(', '))}">${r.error ? '오류' : r.failed.length}</td>
+      <td class="r">${fix(r.seconds,0)}초</td></tr>`).join('') + '</table>';
+}
+
+function meter(label, used, total, unit, pct){
+  const p = pct ?? (total ? used / total * 100 : 0);
+  const col = p > 90 ? 'var(--down)' : p > 75 ? 'var(--warn)' : 'var(--accent)';
+  return `<div class="meter"><div class="row"><span>${label}</span><span class="muted">${total != null ? `${fix(used)} / ${fix(total)} ${unit}` : fix(p,0) + '%'}</span></div>
+    <div class="bar"><i style="width:${Math.min(100,p)}%;background:${col}"></i></div></div>`;
+}
+
+function resources(r){
+  const g = r.gpu;
+  $('res').innerHTML =
+    meter(`CPU (${r.cores}스레드)`, null, null, '', r.cpuPct) +
+    meter('메모리', r.ramUsedGb, r.ramTotalGb, 'GB') +
+    (g ? meter(`GPU 사용률 · ${esc(g.name)} · ${fix(g.tempC,0)}°C`, null, null, '', g.utilPct) +
+         meter('GPU 메모리 (VRAM)', g.memUsedMb / 1024, g.memTotalMb / 1024, 'GB') : '<div class="muted small">GPU 정보 없음</div>') +
+    meter('Java 힙', r.heapUsedMb, r.heapMaxMb, 'MB') +
+    `<div class="muted small">Java 스레드 ${r.threads}개</div>`;
+}
+
+function llm(o){
+  if (!o.up){ $('llm').innerHTML = `<div><span style="color:var(--down)">● 연결 안 됨</span> <span class="muted small">${esc(o.url)} · arena/scripts/ollama.bat 으로 켭니다</span></div>`; return; }
+  const loaded = o.loaded.length ? o.loaded.map(m => `<div class="tag">${esc(m.name)} · ${fix(m.vramGb)}GB GPU / ${fix(m.sizeGb)}GB · ${kst(m.until)}까지 유지</div>`).join('')
+    : '<span class="muted small">적재된 모델 없음 — 첫 요청 때 올라갑니다</span>';
+  $('llm').innerHTML = `<div style="margin-bottom:8px"><span style="color:var(--ok)">● 실행 중</span> <span class="muted small">v${esc(o.version)} · ${esc(o.url)}</span></div>
+    <div class="small muted">지금 메모리에 올라간 모델</div><div class="tags" style="margin:4px 0 10px">${loaded}</div>
+    <div class="small muted">설치된 모델</div><div class="tags" style="margin-top:4px">${o.installed.map(n => `<span class="tag">${esc(n)}</span>`).join('')}</div>`;
+}
+
+function tick(){
+  $('clock').textContent = new Date().toLocaleString('ko-KR', {timeZone:'Asia/Seoul', hour12:false, month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit'}) + ' KST';
+  const cd = $('cd');
+  if (cd && last?.collector.next){
+    if (last.collector.runningSince){ cd.textContent = '수집 중'; return; }
+    const s = Math.max(0, Math.round((new Date(last.collector.next) - Date.now()) / 1000));
+    cd.textContent = `${Math.floor(s/60)}분 ${String(s%60).padStart(2,'0')}초`;
+  }
+}
+setInterval(tick, 1000);
+
+function conn(ok, text){
+  $('conn').innerHTML = `<span class="dot" style="background:var(${ok ? '--ok' : '--down'})"></span><span>${text}</span>`;
+}
+function connect(){
+  const es = new EventSource('/api/monitor/stream');
+  es.addEventListener('snapshot', e => { conn(true, '실시간 연결됨'); render(JSON.parse(e.data)); });
+  es.onerror = () => conn(false, '끊김 — 다시 연결 중'); // EventSource retries by itself
+}
+connect();
+</script>
+</body>
+</html>
