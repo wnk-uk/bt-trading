@@ -38,8 +38,6 @@ public final class TechniqueStats {
     public record Week(long week, int n, int wins, double sum) {}
     public record Stat(Tech tech, Agg all, Agg test, Agg recent, List<Week> weekly) {}
 
-    private static final Map<String, Signals.Signal> SIGNALS = new HashMap<>();
-    static { for (Signals.Signal s : Signals.ALL) SIGNALS.put(s.key(), s); }
 
     private final Instant testFrom, recentFrom;
     private final List<Acc> acc = new ArrayList<>();
@@ -62,7 +60,7 @@ public final class TechniqueStats {
         Map<String, boolean[]> main = new HashMap<>();
         for (int k = 0; k < Tech.CATALOG.size(); k++) {
             Tech t = Tech.CATALOG.get(k);
-            boolean[] m = main.computeIfAbsent(t.signal(), key -> TechniqueBacktest.detect(x, SIGNALS.get(key)));
+            boolean[] m = main.computeIfAbsent(t.signal(), key -> TechniqueBacktest.detect(x, Signals.byKey(key)));
             boolean[] sig = TechniqueBacktest.withBtc(m, bull, t.bullOnly());
             Acc a = acc.get(k);
             for (TechniqueBacktest.Trade tr : TechniqueBacktest.simulate(x, sig, t.exit())) {

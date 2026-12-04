@@ -50,7 +50,7 @@ public class PaperTradingService {
         Instant now = clock.instant();
         String reason = validate(r, q, cash, now);
         if (reason != null) return reject(r, key, reason, now);
-        BigDecimal slip = cost.slippage(q.value24h());
+        BigDecimal slip = r.slippage() != null ? r.slippage() : cost.slippage(q.value24h());
         BigDecimal held = nz(db.positionQty(r.sessionId(), r.agentId(), r.market()));
         BigDecimal basis = nz(db.positionCost(r.sessionId(), r.agentId(), r.market()));
         BigDecimal price, qty, gross, fee, newCash, newQty, newCost;

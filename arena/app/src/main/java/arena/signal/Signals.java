@@ -172,4 +172,14 @@ public final class Signals {
             new Signal("obv-lead", "OBV 선행 신고가", (x, i) -> i >= 61 && x.obv[i] > maxOf(x.obv, i - 60, i - 1)
                     && x.obv[i - 1] <= maxOf(x.obv, i - 61, i - 2) && x.c[i] < maxOf(x.h, i - 60, i - 1) * 0.95)
     );
+
+    private static final java.util.Map<String, Signal> BY_KEY = new java.util.HashMap<>();
+    static { for (Signal s : ALL) BY_KEY.put(s.key(), s); }
+
+    /** Signal by key; unknown key = error. */
+    public static Signal byKey(String key) {
+        Signal s = BY_KEY.get(key);
+        if (s == null) throw new IllegalArgumentException("unknown signal " + key);
+        return s;
+    }
 }

@@ -28,7 +28,7 @@ import java.util.List;
 @Service
 public class TechniqueStatsService {
     private static final Logger log = LoggerFactory.getLogger(TechniqueStatsService.class);
-    static final String BTC = "KRW-BTC";
+    public static final String BTC = "KRW-BTC";
     static final int REGIME_DAYS = 280;
     /** Daily history to keep: the 280-day average must exist for the first stored hour (1 year back). */
     static final int DAILY_HISTORY = 365 + REGIME_DAYS + 30;
@@ -142,7 +142,7 @@ public class TechniqueStatsService {
     }
 
     /** Per day: {known, close ≥ 280-day average} (bt btcBullByDate; not enough history = unknown). */
-    static boolean[][] bullByDay(double[] close) {
+    public static boolean[][] bullByDay(double[] close) {
         double[] ma = Indicators.sma(close, REGIME_DAYS);
         boolean[][] out = new boolean[close.length][];
         for (int i = 0; i < close.length; i++) out[i] = Double.isNaN(ma[i]) ? new boolean[]{false, false} : new boolean[]{true, close[i] >= ma[i]};
@@ -150,7 +150,7 @@ public class TechniqueStatsService {
     }
 
     /** Flag of the last daily bar of an earlier UTC day than the hour (bt prevBull): only days already closed at that hour. */
-    static Boolean bullBefore(long[] dayOpen, boolean[][] bull, long hourOpen) {
+    public static Boolean bullBefore(long[] dayOpen, boolean[][] bull, long hourOpen) {
         long dayStart = Math.floorDiv(hourOpen, 86_400L) * 86_400L;
         int lo = 0, hi = dayOpen.length - 1, at = -1;
         while (lo <= hi) { int mid = (lo + hi) >>> 1; if (dayOpen[mid] < dayStart) { at = mid; lo = mid + 1; } else hi = mid - 1; }
