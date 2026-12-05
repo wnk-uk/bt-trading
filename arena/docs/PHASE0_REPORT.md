@@ -32,6 +32,7 @@
 - Maven Central에는 제3자가 2015년에 올린 4.3만 있음. 유지보수가 끝난 라이브러리.
 - 대책: (1) jar를 저장소 `libs/`에 체크섬과 함께 보관해서 외부 저장소 장애와 무관하게 빌드, (2) 에이전트 코드가 JADE API에 직접 의존하지 않게 얇은 경계(`agent-runtime` 패키지)를 둬서 교체 가능하게.
 - 대안(실패 시): Java 21 가상 스레드 + 에이전트별 bounded mailbox 직접 구현. 현재로선 JADE가 동작하므로 **유지**한다.
+- (2026-12-05 추가) JADE 4.3.3 기본 설정은 `LOCAL_HOST=127.0.0.1`을 줘도 플랫폼 포트(JICP)를 **0.0.0.0:1099**에 연다(인증 없음, 이 PoC도 해당). `arena/app`은 `jade_imtp_leap_JICP_JICPServer_acceptlocalhostonly=true`로 127.0.0.1에만 열고 테스트로 확인한다.
 
 ## 3. JADE PoC (`arena/phase0/jade-poc`, Java 21)
 설정: 에이전트 200명, 공유 스냅샷을 0.5초마다 20번 방송, 가짜 추론(단일 슬롯, 큐 200)은 O2A 큐로 결과를 돌려받음.

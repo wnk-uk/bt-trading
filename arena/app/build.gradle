@@ -16,6 +16,7 @@ dependencies {
   runtimeOnly 'org.postgresql:postgresql'
   implementation 'org.xerial:sqlite-jdbc:3.54.1.0'
   implementation 'tools.jackson.core:jackson-databind'
+  implementation 'net.sf.ingenias:jade:4.3'   // Maven Central third-party upload (official repo unreachable, see PHASE0_REPORT)
   testImplementation 'org.springframework.boot:spring-boot-starter-test'
   testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }

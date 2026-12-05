@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.SortedMap;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * What every investor sees at one hourly close: each market's bars up to the closed bar (`barTime`), the BTC condition
@@ -21,7 +22,7 @@ public final class MarketSnapshot {
     public static final class Market {
         final SignalContext x;
         final Boolean[] bull;
-        private final Map<String, boolean[]> detected = new HashMap<>();
+        private final Map<String, boolean[]> detected = new ConcurrentHashMap<>(); // investors run in parallel (JADE)
 
         public Market(SignalContext x, Boolean[] bull) { this.x = x; this.bull = bull; }
 
@@ -40,8 +41,8 @@ public final class MarketSnapshot {
     private final Map<String, Integer> last = new HashMap<>();
     final Map<String, Double> price;          // current price, listed markets only
     private final java.util.Set<String> listed; // null = every market is listed
-    private final Map<String, List<String>> signalMemo = new HashMap<>();
-    private final Map<String, java.util.Set<String>> recentMemo = new HashMap<>();
+    private final Map<String, List<String>> signalMemo = new ConcurrentHashMap<>();
+    private final Map<String, java.util.Set<String>> recentMemo = new ConcurrentHashMap<>();
 
     public MarketSnapshot(long barTime, Map<String, Market> markets, Map<String, Double> price, java.util.Set<String> listed) {
         this.barTime = barTime;

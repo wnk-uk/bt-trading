@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Function;
 
 /**
  * Runs the rule-based investors on the paper ledger (port of bt lib/live.mts): an hourly close = picks → close-time sells
@@ -55,7 +56,8 @@ public class InvestorEngine {
         this.clock = clock;
     }
 
-    public record CloseResult(boolean done, int picks, int sells, int buys, int rejected) {}
+    /** `missed` = investors whose decider did not answer: their close-time sells still run (rules), no new pick or buys. */
+    public record CloseResult(boolean done, int picks, int sells, int buys, int rejected, int missed) {}
 
     /** New session with one 1,000,000 KRW account per judgment (agent id = list index). */
     public long openSession(String kind, String name, List<Judgment> judgments) {
@@ -69,54 +71,86 @@ public class InvestorEngine {
         });
     }
 
+    /** Active investors of a session and their judgments, by agent id. */
+    public Map<Integer, Judgment> judgments(long session) {
+        Map<Integer, Judgment> out = new TreeMap<>();
+        for (Inv i : investors(session)) out.put(i.agent(), i.judgment());
+        return out;
+    }
+
     private record Inv(int agent, Judgment judgment) {}
     private record Open(InvestorRules.Holding h, BigDecimal qty, BigDecimal tp, BigDecimal sl, BigDecimal slip) {}
+    private record Plan(InvestorRules.Pick pick, List<InvestorRules.Sell> sells) {}
 
-    /** Processes the close of bar `snap.barTime` (trade hour = bar + 1 h) at the clock's current time. Repeated calls do nothing. */
-    public CloseResult close(long session, MarketSnapshot snap, TechniqueChooser chooser) {
+    public CloseResult close(long session, MarketSnapshot snap, TechniqueChooser chooser) { return close(session, snap, chooser, Decider.DIRECT); }
+
+    /**
+     * Processes the close of bar `snap.barTime` (trade hour = bar + 1 h) at the clock's current time. Repeated calls do nothing.
+     * Two asks to the decider: pick + close-time sells, then buys with the ledger cash after the sells; answers applied in agent order.
+     */
+    public CloseResult close(long session, MarketSnapshot snap, TechniqueChooser chooser, Decider decider) {
         Instant bar = Instant.ofEpochSecond(snap.barTime), tradeHour = bar.plusSeconds(3600);
         return tx.execute(s -> {
             if (db.update("insert into investor_close (session_id, bar, done_at, picks, sells, buys) values (?, ?, ?, 0, 0, 0) on conflict do nothing",
-                    session, Timestamp.from(bar), Timestamp.from(clock.instant())) == 0) return new CloseResult(false, 0, 0, 0, 0);
+                    session, Timestamp.from(bar), Timestamp.from(clock.instant())) == 0) return new CloseResult(false, 0, 0, 0, 0, 0);
             Instant now = clock.instant();
-            List<Inv> invs = investors(session);
+            Map<Integer, Judgment> js = judgments(session);
             Map<Integer, InvestorRules.Pick> lastPick = lastPicks(session);
             Map<Integer, Set<String>> lost = lost(session, now);
             Map<Integer, List<Open>> open = openHoldings(session);
             Map<Integer, Double> peak = new HashMap<>();
             db.query("select agent_id, max(equity) from investor_equity where session_id = ? group by agent_id",
                     rs -> { peak.put(rs.getInt(1), Math.max(CAPITAL.doubleValue(), rs.getDouble(2))); }, session);
-            int picks = 0, sells = 0, buys = 0, rejected = 0;
-            for (Inv inv : invs) {
-                InvestorRules.Pick pick = InvestorRules.pick(inv.judgment(), lastPick.get(inv.agent()), chooser, tradeHour, lost.getOrDefault(inv.agent(), Set.of()));
-                if (pick.from().equals(tradeHour)) {
+
+            Map<Integer, Function<Judgment, Plan>> planWork = new TreeMap<>();
+            for (int a : js.keySet()) {
+                InvestorRules.Pick prev = lastPick.get(a);
+                Set<String> lostTechs = lost.getOrDefault(a, Set.of());
+                List<InvestorRules.Holding> held = open.getOrDefault(a, List.of()).stream().map(Open::h).toList();
+                planWork.put(a, j -> new Plan(InvestorRules.pick(j, prev, chooser, tradeHour, lostTechs), InvestorRules.sells(held, snap)));
+            }
+            Map<Integer, Plan> plans = decider.ask(session, js, planWork);
+
+            int picks = 0, sells = 0, buys = 0, rejected = 0, missed = 0;
+            Map<Integer, Function<Judgment, List<InvestorRules.Buy>>> buyWork = new TreeMap<>();
+            for (int a : js.keySet()) {
+                List<Open> mine = open.getOrDefault(a, List.of());
+                Plan plan = plans.get(a);
+                if (plan == null) {      // no answer: deterministic close-time sells only, previous pick kept, no buys
+                    missed++;
+                    plan = new Plan(null, InvestorRules.sells(mine.stream().map(Open::h).toList(), snap));
+                } else if (plan.pick().from().equals(tradeHour)) {
                     db.update("insert into investor_pick (session_id, agent_id, picked_at, techs) values (?, ?, ?, ?::jsonb)",
-                            session, inv.agent(), Timestamp.from(tradeHour), json.writeValueAsString(pick.keys()));
+                            session, a, Timestamp.from(tradeHour), json.writeValueAsString(plan.pick().keys()));
                     picks++;
                 }
-                List<Open> mine = open.getOrDefault(inv.agent(), List.of());
                 Map<Long, Open> byId = new HashMap<>();
                 for (Open o : mine) byId.put(o.h().id(), o);
                 Set<Long> soldIds = new HashSet<>();
                 Set<String> soldMarkets = new HashSet<>();
-                for (InvestorRules.Sell x : InvestorRules.sells(mine.stream().map(Open::h).toList(), snap)) {
+                for (InvestorRules.Sell x : plan.sells()) {
                     Open o = byId.get(x.holding().id());
-                    if (sell(session, inv.agent(), o, "close:" + bar, BigDecimal.valueOf(x.quote()), o.slip(), x.reason(), now)) {
+                    if (sell(session, a, o, "close:" + bar, BigDecimal.valueOf(x.quote()), o.slip(), x.reason(), now)) {
                         soldIds.add(o.h().id());
                         soldMarkets.add(o.h().market());
                         sells++;
                     } else rejected++;
                 }
+                if (plan.pick() == null) continue;
+                InvestorRules.Pick pick = plan.pick();
                 List<InvestorRules.Holding> held = mine.stream().map(Open::h).filter(h -> !soldIds.contains(h.id())).toList();
-                double cash = ledger.lockCash(session, inv.agent()).doubleValue();
-                for (InvestorRules.Buy b : InvestorRules.buys(inv.judgment(), cash, held, soldMarkets, peak.getOrDefault(inv.agent(), CAPITAL.doubleValue()),
-                        InvestorRules.candidates(pick, snap), snap, tradeHour)) {
-                    if (buy(session, inv.agent(), bar, tradeHour, b, now)) buys++; else rejected++;
-                }
+                double cash = ledger.lockCash(session, a).doubleValue(), pk = peak.getOrDefault(a, CAPITAL.doubleValue());
+                buyWork.put(a, j -> InvestorRules.buys(j, cash, held, soldMarkets, pk, InvestorRules.candidates(pick, snap), snap, tradeHour));
+            }
+            Map<Integer, List<InvestorRules.Buy>> bought = decider.ask(session, js, buyWork);
+            for (int a : buyWork.keySet()) {
+                List<InvestorRules.Buy> bs = bought.get(a);
+                if (bs == null) { missed++; continue; }
+                for (InvestorRules.Buy b : bs) if (buy(session, a, bar, tradeHour, b, now)) buys++; else rejected++;
             }
             snapshotEquity(session, snap, now);
             db.update("update investor_close set picks = ?, sells = ?, buys = ? where session_id = ? and bar = ?", picks, sells, buys, session, Timestamp.from(bar));
-            return new CloseResult(true, picks, sells, buys, rejected);
+            return new CloseResult(true, picks, sells, buys, rejected, missed);
         });
     }
 

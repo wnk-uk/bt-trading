@@ -1,27 +1,18 @@
 package arena.investor;
 
 import arena.common.ReplayClock;
-import arena.signal.SignalContext;
-import arena.technique.TechniqueStats;
 import arena.trading.CostModel;
 import arena.trading.PaperTradingService;
 import arena.trading.TradingMapper;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
-import java.io.InputStream;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.zip.GZIPInputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -31,37 +22,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @SpringBootTest
 class InvestorReplayTest {
-    static final Map<String, MarketSnapshot.Market> markets = new LinkedHashMap<>();
-    static TechniqueChooser chooser;
-    static Instant from, to;
+    static final Map<String, MarketSnapshot.Market> markets = BtFixture.markets;
+    static final TechniqueChooser chooser = BtFixture.chooser;
+    static final Instant to = BtFixture.asOf, from = to.minusSeconds(120 * 3600); // the last close needs the next bar's open
 
     @Autowired TradingMapper mapper;
     @Autowired CostModel cost;
     @Autowired JdbcTemplate db;
     @Autowired TransactionTemplate tx;
-
-    @BeforeAll static void load() throws Exception {
-        JsonNode root;
-        try (InputStream in = new GZIPInputStream(InvestorReplayTest.class.getResourceAsStream("/techniques-bt.json.gz"))) { root = JsonMapper.builder().build().readTree(in); }
-        Instant asOf = hour(root.get("asOf").asString());
-        TechniqueStats stats = new TechniqueStats(asOf);
-        for (JsonNode m : root.get("markets")) {
-            List<SignalContext.Bar> bars = new ArrayList<>();
-            for (JsonNode b : m.get("bars"))
-                bars.add(new SignalContext.Bar(hour(b.get(0).asString()).getEpochSecond(), d(b.get(1)), d(b.get(2)), d(b.get(3)), d(b.get(4)), d(b.get(5))));
-            Boolean[] bull = new Boolean[bars.size()];
-            for (int i = 0; i < bull.length; i++) { JsonNode v = m.get("bull").get(i); bull[i] = v.isNull() ? null : v.asBoolean(); }
-            SignalContext x = new SignalContext(m.get("market").asString(), bars);
-            stats.add(x, bull);
-            markets.put(x.market, new MarketSnapshot.Market(x, bull));
-        }
-        chooser = new TechniqueChooser(stats.result());
-        to = asOf;                       // the last close needs the next bar's open: stop one bar early
-        from = to.minusSeconds(120 * 3600);
-    }
-
-    static Instant hour(String key) { return Instant.parse(key.replace(":00Z", ":00:00Z")); }
-    static double d(JsonNode n) { return Double.parseDouble(n.asString()); }
 
     record Run(long session, InvestorReplay.Summary summary, InvestorEngine engine) {}
 
@@ -72,16 +40,8 @@ class InvestorReplayTest {
         return new Run(session, InvestorReplay.run(engine, clock, session, markets, chooser, from, to), engine);
     }
 
-    List<String> orders(long session) {
-        return db.query("""
-                select o.agent_id, o.market, o.side, o.status, o.decision_time, f.fill_price, f.qty, f.fee_krw
-                from trade_order o left join trade_fill f on f.order_id = o.id where o.session_id = ? order by o.id""",
-                (rs, i) -> rs.getInt(1) + " " + rs.getString(2) + " " + rs.getString(3) + " " + rs.getString(4) + " " + rs.getTimestamp(5).toInstant()
-                        + " " + rs.getBigDecimal(6) + " " + rs.getBigDecimal(7) + " " + rs.getBigDecimal(8), session);
-    }
-    List<String> balances(long session) {
-        return db.query("select agent_id, cash from portfolio where session_id = ? order by agent_id", (rs, i) -> rs.getInt(1) + " " + rs.getBigDecimal(2), session);
-    }
+    List<String> orders(long session) { return BtFixture.orders(db, session); }
+    List<String> balances(long session) { return BtFixture.balances(db, session); }
 
     @Test void sameInputsGiveTheSameLedgerAndRulesHold() {
         Run a = replay("replay-a"), b = replay("replay-b");
