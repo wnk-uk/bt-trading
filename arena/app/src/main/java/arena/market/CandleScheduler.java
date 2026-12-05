@@ -1,6 +1,8 @@
 package arena.market;
 
+import arena.investor.LiveLeague;
 import arena.technique.TechniqueStatsService;
+import org.springframework.beans.factory.ObjectProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -27,10 +29,13 @@ public class CandleScheduler {
     private final CollectorStatus status;
     private final Clock clock;
     private final TechniqueStatsService techniques;
+    private final ObjectProvider<LiveLeague> league;
     private final ReentrantLock minuteLock = new ReentrantLock();
 
-    public CandleScheduler(CandleCollector collector, MinuteCollector minutes, CollectorStatus status, Clock clock, TechniqueStatsService techniques) {
+    public CandleScheduler(CandleCollector collector, MinuteCollector minutes, CollectorStatus status, Clock clock, TechniqueStatsService techniques,
+                           ObjectProvider<LiveLeague> league) {
         this.collector = collector;
+        this.league = league;
         this.techniques = techniques;
         this.minutes = minutes;
         this.status = status;
@@ -51,6 +56,10 @@ public class CandleScheduler {
         if (r != null) log.info("collect: {} markets, {} new bars, failed {} ({} s)", r.markets(), r.inserted(), r.failed(), (System.currentTimeMillis() - t0) / 1000);
         try { techniques.refreshIfStale(); } // once per UTC day of data, like bt
         catch (RuntimeException e) { log.error("technique stats failed", e); }
+        league.ifAvailable(l -> {   // investors' hourly close (arena.investors.enabled)
+            try { l.closeLatest(); }
+            catch (RuntimeException e) { log.error("live close failed", e); }
+        });
     }
 
     /** 1-minute bars. The first run backfills the history (about a day); runs that come due meanwhile are skipped. */

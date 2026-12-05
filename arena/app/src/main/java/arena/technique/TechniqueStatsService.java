@@ -17,7 +17,9 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Computes {@link TechniqueStats} over every stored market's hourly bars and replaces table technique_stat (port of bt
@@ -92,6 +94,15 @@ public class TechniqueStatsService {
             used++;
         }
         List<TechniqueStats.Stat> result = stats.result();
+        store(result, asOf);
+        long trades = result.stream().mapToLong(r -> r.all().n()).sum();
+        Result r = new Result(true, asOf, used, trades, System.currentTimeMillis() - t0);
+        log.info("technique stats: {} techniques, {} markets, {} closed trades, as of {} ({} s)", result.size(), used, trades, asOf, r.millis() / 1000);
+        return r;
+    }
+
+    /** Replaces table technique_stat with `result` (one transaction). */
+    public void store(List<TechniqueStats.Stat> result, Instant asOf) {
         Instant now = clock.instant();
         tx.executeWithoutResult(s -> {
             db.update("delete from technique_stat");
@@ -110,11 +121,30 @@ public class TechniqueStatsService {
                 for (int i = 0; i < v.length; i++) ps.setObject(i + 1, v[i]);
             });
         });
-        long trades = result.stream().mapToLong(r -> r.all().n()).sum();
-        Result r = new Result(true, asOf, used, trades, System.currentTimeMillis() - t0);
-        log.info("technique stats: {} techniques, {} markets, {} closed trades, as of {} ({} s)", result.size(), used, trades, asOf, r.millis() / 1000);
-        return r;
     }
+
+    /** The stored stats in catalog order (index = technique number); empty unless every catalog technique is stored. */
+    public List<TechniqueStats.Stat> load() {
+        Map<String, TechniqueStats.Stat> byKey = new HashMap<>();
+        Map<String, Tech> catalog = new HashMap<>();
+        for (Tech t : Tech.CATALOG) catalog.put(t.key(), t);
+        db.query("""
+                select key, n, win, mean, trim, test_n, test_win, test_mean, recent_n, recent_win, recent_mean, weekly::text from technique_stat""", rs -> {
+            Tech t = catalog.get(rs.getString(1));
+            if (t == null) return;
+            List<TechniqueStats.Week> weekly = new ArrayList<>();
+            for (List<?> w : (List<List<?>>) json.readValue(rs.getString(12), List.class))
+                weekly.add(new TechniqueStats.Week(((Number) w.get(0)).longValue(), ((Number) w.get(1)).intValue(), ((Number) w.get(2)).intValue(), ((Number) w.get(3)).doubleValue()));
+            byKey.put(t.key(), new TechniqueStats.Stat(t,
+                    new TechniqueStats.Agg(rs.getInt(2), dbl(rs, 3), dbl(rs, 4), dbl(rs, 5)),
+                    new TechniqueStats.Agg(rs.getInt(6), dbl(rs, 7), dbl(rs, 8), null),
+                    new TechniqueStats.Agg(rs.getInt(9), dbl(rs, 10), dbl(rs, 11), null), weekly));
+        });
+        if (byKey.size() != Tech.CATALOG.size()) return List.of();
+        return Tech.CATALOG.stream().map(t -> byKey.get(t.key())).toList();
+    }
+
+    private static Double dbl(java.sql.ResultSet rs, int i) throws java.sql.SQLException { double v = rs.getDouble(i); return rs.wasNull() ? null : v; }
 
     /** Stores completed KRW-BTC UTC days not yet stored (first time: DAILY_HISTORY days). */
     void updateBtcDaily() {

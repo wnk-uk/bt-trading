@@ -1,7 +1,9 @@
 package arena.market;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 /** Upbit public quotation API (no key, read-only). Separate interface so tests can use a fake exchange. */
 public interface UpbitApi {
@@ -16,4 +18,7 @@ public interface UpbitApi {
 
     /** Up to 200 daily bars (UTC days, open = 00:00 UTC) strictly before {@code to}, newest first. May include today. */
     List<Candle> dayCandles(String market, Instant to);
+
+    /** Last trade price per market. Every market must be listed: one delisted code makes Upbit reject the whole request. */
+    default Map<String, BigDecimal> tickers(List<String> markets) { throw new UnsupportedOperationException("tickers"); }
 }

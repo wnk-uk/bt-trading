@@ -21,6 +21,7 @@ import java.util.zip.GZIPInputStream;
 public final class BtFixture {
     public static final Map<String, MarketSnapshot.Market> markets;
     public static final TechniqueChooser chooser;
+    public static final List<TechniqueStats.Stat> stats;   // catalog order
     public static final Instant asOf;               // last bar; a replay stops one bar earlier (the close trades at the next open)
 
     static {
@@ -28,7 +29,7 @@ public final class BtFixture {
         try (InputStream in = new GZIPInputStream(BtFixture.class.getResourceAsStream("/techniques-bt.json.gz"))) { root = JsonMapper.builder().build().readTree(in); }
         catch (IOException e) { throw new UncheckedIOException(e); }
         asOf = hour(root.get("asOf").asString());
-        TechniqueStats stats = new TechniqueStats(asOf);
+        TechniqueStats ts = new TechniqueStats(asOf);
         Map<String, MarketSnapshot.Market> m = new LinkedHashMap<>();
         for (JsonNode mk : root.get("markets")) {
             List<SignalContext.Bar> bars = new ArrayList<>();
@@ -37,11 +38,12 @@ public final class BtFixture {
             Boolean[] bull = new Boolean[bars.size()];
             for (int i = 0; i < bull.length; i++) { JsonNode v = mk.get("bull").get(i); bull[i] = v.isNull() ? null : v.asBoolean(); }
             SignalContext x = new SignalContext(mk.get("market").asString(), bars);
-            stats.add(x, bull);
+            ts.add(x, bull);
             m.put(x.market, new MarketSnapshot.Market(x, bull));
         }
         markets = Collections.unmodifiableMap(m);
-        chooser = new TechniqueChooser(stats.result());
+        stats = ts.result();
+        chooser = new TechniqueChooser(stats);
     }
 
     private BtFixture() {}

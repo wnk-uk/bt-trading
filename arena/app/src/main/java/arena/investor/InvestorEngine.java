@@ -183,6 +183,33 @@ public class InvestorEngine {
         });
     }
 
+    /** Markets with open take-profit / stop-loss holdings (watched between closes). */
+    public List<String> tpslMarkets(long session) {
+        return db.queryForList("select distinct market from investor_holding where session_id = ? and exit_at is null and tp_px is not null order by market",
+                String.class, session);
+    }
+
+    /**
+     * Live price check between closes (bt onTick): at or below the stop → market sell at that price with the entry slippage;
+     * at or above the target → limit sell at the target, no slippage. Sells at the clock's time.
+     */
+    public int priceTicks(long session, Map<String, BigDecimal> price) {
+        return tx.execute(s -> {
+            Instant now = clock.instant();
+            int done = 0;
+            for (Map.Entry<Integer, List<Open>> e : openHoldings(session).entrySet())
+                for (Open o : e.getValue()) {
+                    BigDecimal px = price.get(o.h().market());
+                    if (o.tp() == null || px == null) continue;
+                    boolean ok = false;
+                    if (px.compareTo(o.sl()) <= 0) ok = sell(session, e.getKey(), o, "tick", px, o.slip(), "손절선 도달 (손절)", now);
+                    else if (px.compareTo(o.tp()) >= 0) ok = sell(session, e.getKey(), o, "tick", o.tp(), BigDecimal.ZERO, "목표 이익 도달 (익절)", now);
+                    if (ok) done++;
+                }
+            return done;
+        });
+    }
+
     private boolean sell(long session, int agent, Open o, String decision, BigDecimal quote, BigDecimal slip, String reason, Instant now) {
         OrderResult r = trading.place(OrderRequest.sell(session, agent, decision + ":" + o.h().id(), o.h().market(), o.qty(), now).withSlippage(slip),
                 new Quote(o.h().market(), quote, now, BigDecimal.ZERO));

@@ -6,6 +6,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -17,7 +18,9 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Rate-limited (candle group limit 10 req/s) client with backoff retry on network errors, 429 and 5xx. */
 @Component
@@ -47,6 +50,15 @@ public class UpbitHttpClient implements UpbitApi {
 
     @Override
     public List<Candle> dayCandles(String market, Instant to) { return candles("days", market, to); }
+
+    @Override
+    public Map<String, BigDecimal> tickers(List<String> markets) {
+        Map<String, BigDecimal> out = new LinkedHashMap<>();
+        for (int k = 0; k < markets.size(); k += 100) // bt: 100 codes per request
+            for (JsonNode t : get("/ticker?markets=" + enc(String.join(",", markets.subList(k, Math.min(markets.size(), k + 100))))))
+                out.put(t.get("market").asString(), t.get("trade_price").decimalValue());
+        return out;
+    }
 
     private List<Candle> candles(String unit, String market, Instant to) {
         String q = "/candles/" + unit + "?count=200&market=" + enc(market) + (to == null ? "" : "&to=" + enc(to.toString()));

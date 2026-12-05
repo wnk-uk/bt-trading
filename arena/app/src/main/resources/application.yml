@@ -29,6 +29,9 @@ arena:
     minute-cron: "40 */5 * * * *"   # 1-minute bars every 5 min (first run = history backfill, long)
     minute-workers: 2   # markets fetched at once (shared request pace stays under 10 req/s)
     minute-chunk: P30D  # history per request batch/transaction; 1 day wasted requests on quiet markets (~85 bars/request)
+  investors:
+    enabled: false   # true = live league: hourly close after collection + price checks (needs the collector)
+    tick: PT5S       # take-profit / stop-loss price poll between closes (bt: websocket trades)
   monitor:
     ollama-url: http://127.0.0.1:11434
 server:
