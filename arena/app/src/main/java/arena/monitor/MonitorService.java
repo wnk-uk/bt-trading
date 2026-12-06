@@ -1,6 +1,8 @@
 package arena.monitor;
 
 import arena.investor.InvestorEngine;
+import arena.investor.Labels;
+import arena.investor.Learning;
 import arena.investor.LiveLeague;
 import arena.market.CollectorStatus;
 import arena.market.MarketProperties;
@@ -273,7 +275,36 @@ public class MonitorService {
             fills.add(m);
         }, session);
         l.put("fills", fills);
+        l.put("roundTable", roundTable(session));
         return l;
+    }
+
+    /** Latest round table: counts, when learning can start, recent learning, and the leader's feedback to #2 as a sample. */
+    Map<String, Object> roundTable(long session) {
+        Map<String, Object> r = new LinkedHashMap<>();
+        Timestamp from = db.queryForObject("select min(coalesce(judged_at, born)) from investor where session_id = ? and retired is null", Timestamp.class, session);
+        if (from != null) r.put("learnFrom", from.toInstant().plus(Learning.WAIT).toString());
+        r.put("days", db.queryForObject("select count(*) from roundtable where session_id = ?", Long.class, session));
+        db.query("select day, at, reports, feedback, learned, kept, reverted from roundtable where session_id = ? order by day desc limit 1", rs -> {
+            r.put("day", rs.getDate(1).toString());
+            r.put("at", rs.getTimestamp(2).toInstant().toString());
+            r.put("reports", rs.getInt(3)); r.put("feedback", rs.getInt(4));
+            r.put("learned", rs.getInt(5)); r.put("kept", rs.getInt(6)); r.put("reverted", rs.getInt(7));
+            r.put("suggestions", db.queryForObject("select count(*) from roundtable_feedback where session_id = ? and day = ? and suggestion is not null", Long.class, session, rs.getDate(1)));
+            db.query("""
+                    select f.from_id, f.to_id, f.text from roundtable_feedback f join roundtable_report p on p.session_id = f.session_id and p.day = f.day and p.agent_id = f.to_id
+                    where f.session_id = ? and f.day = ? and p.rank = 2""", fs -> {
+                r.put("sample", Map.of("from", fs.getInt(1), "to", fs.getInt(2), "text", fs.getString(3)));
+            }, session, rs.getDate(1));
+        }, session);
+        List<Map<String, Object>> learning = new ArrayList<>();
+        db.query("select day, agent_id, kind, dim, old_value, new_value from investor_learning where session_id = ? order by id desc limit 10", rs -> {
+            String d = rs.getString(4);
+            learning.add(Map.of("day", rs.getDate(1).toString(), "agent", rs.getInt(2), "kind", rs.getString(3), "dim", Labels.DIM.getOrDefault(d, d),
+                    "from", Labels.value(d, rs.getString(5)), "to", Labels.value(d, rs.getString(6))));
+        }, session);
+        r.put("learning", learning);
+        return r;
     }
 
     // ---------- local LLM ----------

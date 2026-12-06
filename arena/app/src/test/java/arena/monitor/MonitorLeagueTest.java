@@ -29,6 +29,7 @@ class MonitorLeagueTest {
     @Autowired CostModel cost;
     @Autowired JdbcTemplate db;
     @Autowired TransactionTemplate tx;
+    @Autowired arena.investor.RoundTable roundTable;
 
     @SuppressWarnings("unchecked")
     @Test void leagueSectionSummarizesTheSession() {
@@ -65,5 +66,15 @@ class MonitorLeagueTest {
             assertThat(f.get("side")).isIn("BUY", "SELL");
             assertThat(f.get("pnl") == null).isEqualTo("BUY".equals(f.get("side")));   // profit only on a sell
         }
+        Map<String, Object> rt = (Map<String, Object>) l.get("roundTable");          // no round table yet: learning starts 7 days after birth
+        assertThat(rt.get("days")).isEqualTo(0L);
+        assertThat(rt.get("learnFrom")).isEqualTo(from.plus(arena.investor.Learning.WAIT).toString());
+        assertThat((List<?>) rt.get("learning")).isEmpty();
+        roundTable.run(s, BtFixture.asOf.plusSeconds(3660), Map.of(), BtFixture.chooser);   // no prices: holdings at their buy quote
+        rt = monitor.roundTable(s);
+        assertThat(rt).containsEntry("days", 1L).containsEntry("reports", Population.SIZE).containsEntry("learned", 0);
+        Map<String, Object> sample = (Map<String, Object>) rt.get("sample");
+        assertThat(sample.get("from")).isEqualTo(rank.get(0).get("agent"));         // the leader's feedback to #2
+        assertThat((String) sample.get("text")).startsWith("계좌: 나 ").contains("순위 나 1위, 너 2위");
     }
 }

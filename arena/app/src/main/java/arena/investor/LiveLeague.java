@@ -43,6 +43,7 @@ public class LiveLeague {
     private final MarketLoader loader;
     private final TechniqueStatsService stats;
     private final JdbcTemplate db;
+    private final RoundTable roundTable;
     private final Clock clock;
     private final ReentrantLock lock = new ReentrantLock();
     private volatile Long session;
@@ -56,13 +57,14 @@ public class LiveLeague {
     public TickStatus tickStatus() { return tickStatus; }
 
     public LiveLeague(InvestorEngine engine, InvestorAgents agents, UpbitApi upbit, MarketLoader loader, TechniqueStatsService stats,
-                      JdbcTemplate db, Clock clock) {
+                      JdbcTemplate db, RoundTable roundTable, Clock clock) {
         this.engine = engine;
         this.agents = agents;
         this.upbit = upbit;
         this.loader = loader;
         this.stats = stats;
         this.db = db;
+        this.roundTable = roundTable;
         this.clock = clock;
     }
 
@@ -98,12 +100,33 @@ public class LiveLeague {
         upbit.tickers(markets.keySet().stream().filter(on::contains).sorted().toList()).forEach((m, p) -> price.put(m, p.doubleValue()));
         lock.lock();
         try {
-            InvestorEngine.CloseResult r = engine.close(s, new MarketSnapshot(bar.getEpochSecond(), markets, price, on), new TechniqueChooser(st), agents);
+            TechniqueChooser chooser = new TechniqueChooser(st);
+            InvestorEngine.CloseResult r = engine.close(s, new MarketSnapshot(bar.getEpochSecond(), markets, price, on), chooser, agents);
             log.info("live close {}: picks {}, sells {}, buys {}, rejected {}, no answer {} ({} markets, {} s)",
                     bar, r.picks(), r.sells(), r.buys(), r.rejected(), r.missed(), markets.size(), (System.currentTimeMillis() - t0) / 1000);
+            if (r.done()) roundTable(s, price, chooser);
             return r;
         } finally {
             lock.unlock();
+        }
+    }
+
+    /**
+     * The first close of each UTC day (09 KST, or the first one after a restart) also holds the round table: reports,
+     * feedback, then learning; learned judgments go to the agents before the next close. A failure here never undoes the close.
+     */
+    private void roundTable(long s, Map<String, Double> price, TechniqueChooser chooser) {
+        try {
+            Instant at = clock.instant();
+            if (!roundTable.due(s, at)) return;
+            RoundTable.Result rt = roundTable.run(s, at, price, chooser);
+            if (rt == null) return;
+            int lost = 0;
+            for (Learning.Change c : rt.changes()) if (!c.kind().equals("keep") && !agents.relearn(s, c.agent(), c.after())) lost++;
+            log.info("round table {}: reports {}, feedback {}, learned {}, kept {}, reverted {}{}", rt.day(), rt.reports(), rt.feedback(),
+                    rt.count("learn"), rt.count("keep"), rt.count("revert"), lost > 0 ? ", not delivered to agents " + lost : "");
+        } catch (RuntimeException e) {
+            log.error("round table failed", e);
         }
     }
 

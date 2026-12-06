@@ -49,6 +49,21 @@ public class InvestorAgents implements Decider, DisposableBean {
         });
     }
 
+    /**
+     * The investor learned a new judgment: queued to its agent (tasks after it use it) and recorded here so asks with the new
+     * judgment reach it. False when the agent is gone or its queue refused it (it is then left out of asks until restart).
+     */
+    public boolean relearn(long session, int agent, Judgment judgment) {
+        Map<Integer, Handle> mine = sessions.get(session);
+        Handle h = mine == null ? null : mine.get(agent);
+        if (h == null) return false;
+        try {
+            h.ctl().putO2AObject(new InvestorAgent.Relearn(judgment), AgentController.ASYNC);
+        } catch (StaleProxyException e) { log.warn("session {} agent {}: agent gone, new judgment not delivered", session, agent); return false; }
+        mine.put(agent, new Handle(h.ctl(), judgment));
+        return true;
+    }
+
     /** Kills one agent (tests: an investor that stops answering). */
     void kill(long session, int agent) throws StaleProxyException { sessions.get(session).get(agent).ctl().kill(); }
 

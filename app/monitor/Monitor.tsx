@@ -12,12 +12,17 @@ type Running = { kind: string; since: string; done: number; total: number; marke
 type Close = { bar: string; doneAt: string; picks: number; sells: number; buys: number };
 type Rank = { rank: number; agent: number; equity: number; judgment: string; open: number };
 type Fill = { at: string; agent: number; market: string; side: "BUY" | "SELL"; price: number; krw: number; tech: string; reason: string | null; pnl: number | null };
+type Learn = { day: string; agent: number; kind: "learn" | "keep" | "revert"; dim: string; from: string; to: string };
+type RoundTable = {
+  learnFrom?: string; days: number; day?: string; at?: string; reports?: number; feedback?: number; suggestions?: number;
+  learned?: number; kept?: number; reverted?: number; sample?: { from: number; to: number; text: string }; learning: Learn[];
+};
 type League = {
   enabled: boolean; error?: string; session?: number; capital?: number; closeCount?: number; closes?: Close[];
   open?: { holdings: number; investors: number; markets: number; tpsl: number; stake: number };
   closed?: { holdings: number; wins: number; pnl: number };
   equity?: { investors: number; best: number; worst: number; median: number; total: number; up: number; down: number };
-  ranking?: Rank[]; fills?: Fill[];
+  ranking?: Rank[]; fills?: Fill[]; roundTable?: RoundTable;
   tick?: { at: string; watched: number; exits: number; error: string | null };
 };
 type Snapshot = {
@@ -259,8 +264,56 @@ function LeaguePanel({ l }: { l: League }) {
           </table>
           <p className="text-xs text-muted-foreground">평가액은 마감 때마다 기록(현금 + 보유분 × 그 시각 가격 − 수수료). 마감 사이의 값은 다음 마감에 반영됩니다.</p>
         </section>
+
+        {l.roundTable && <RoundTablePart r={l.roundTable} />}
       </div>
     </Panel>
+  );
+}
+
+const KIND: Record<Learn["kind"], [string, string]> = { learn: ["학습", "text-info"], keep: ["유지", "text-muted-foreground"], revert: ["되돌림", "text-warn"] };
+
+// 원형 탁자 (2026-12-06): 하루 한 번(09시 마감) 앞선 투자자가 뒤 투자자에게 피드백 + 제안, 같은 제안이 3일 이상 쌓이면 판단 1가지를 바꿈(학습).
+function RoundTablePart({ r }: { r: RoundTable }) {
+  return (
+    <section className="space-y-3">
+      <h3 className="text-sm font-semibold">원형 탁자 · 학습</h3>
+      <p className="max-w-[75ch] text-xs text-muted-foreground">
+        매일 09시 마감 뒤, 투자자마다 1위와 바로 위 순위 투자자에게서 피드백을 받습니다(계좌·거래·보유·오늘 매매·기법 평가·판단 차이·제안).
+        같은 제안을 3일 이상 받고 리그 전체 수익으로도 0.5%p 이상 앞서면 판단 1가지를 바꾸고, 7일 뒤 리그 중간값보다 나빠졌으면 되돌립니다.
+      </p>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat label="마지막 원형 탁자" value={r.day ? kst(r.at, true) : "아직 없음"} sub={r.day ? `누적 ${num(r.days)}일 · 보고 ${num(r.reports)}명` : "다음 09시 마감(또는 재시작 뒤 첫 마감) 때"} />
+        <Stat label="피드백" value={r.day ? `${num(r.feedback)}건` : "—"} sub={r.day ? `제안 있는 것 ${num(r.suggestions)}건` : ""} />
+        <Stat label="오늘 학습" value={r.day ? `${num(r.learned)}명` : "—"} cls={r.learned ? "text-info" : ""} sub={r.day ? `유지 ${num(r.kept)} · 되돌림 ${num(r.reverted)}` : ""} />
+        <Stat label="학습 시작" value={r.learnFrom ? kst(r.learnFrom, true) : "—"} sub="투자자별 시작(또는 마지막 변경) 7일 뒤부터" />
+      </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="min-w-0 space-y-2">
+          <h4 className="text-xs font-medium text-muted-foreground">피드백 예시 — 1위 #{r.sample?.from ?? "?"} → 2위 #{r.sample?.to ?? "?"}</h4>
+          {r.sample
+            ? <ul className="space-y-1.5 rounded-md border bg-muted/30 p-3 text-sm">{r.sample.text.split("\n").map((t, k) => <li key={k} className="[overflow-wrap:anywhere]">{t}</li>)}</ul>
+            : <p className="text-sm text-muted-foreground">첫 원형 탁자 전입니다.</p>}
+        </div>
+        <div className="min-w-0 space-y-2">
+          <h4 className="text-xs font-medium text-muted-foreground">최근 판단 변경</h4>
+          {r.learning.length
+            ? <table className="tabular w-full text-sm">
+                <thead className="border-b text-xs text-muted-foreground"><tr>
+                  <th className="px-2 py-2 text-left font-medium">날짜</th><th className="px-2 py-2 text-left font-medium">투자자</th>
+                  <th className="px-2 py-2 text-left font-medium">구분</th><th className="px-2 py-2 text-left font-medium">바꾼 판단</th>
+                </tr></thead>
+                <tbody>{r.learning.map((x, k) => (
+                  <tr key={k} className="border-b last:border-0">
+                    <td className="px-2 py-1.5 whitespace-nowrap">{x.day.slice(5)}</td><td className="px-2 py-1.5">#{x.agent}</td>
+                    <td className={cn("px-2 py-1.5 whitespace-nowrap", KIND[x.kind][1])}>{KIND[x.kind][0]}</td>
+                    <td className="px-2 py-1.5 [overflow-wrap:anywhere]">{x.dim}: {x.kind === "keep" ? x.to : `${x.from} → ${x.to}`}</td>
+                  </tr>))}</tbody>
+              </table>
+            : <p className="text-sm text-muted-foreground">아직 바꾼 투자자가 없습니다{r.learnFrom ? ` — ${kst(r.learnFrom, true)} 이후부터 가능` : ""}.</p>}
+        </div>
+      </div>
+    </section>
   );
 }
 

@@ -101,6 +101,21 @@ class InvestorAgentsTest {
         } finally { agents.stop(session); }
     }
 
+    @Test void aLearnedJudgmentReachesTheAgentBeforeItsNextWork() {
+        List<Judgment> gen0 = Population.gen0();
+        Map<Integer, Judgment> js = new HashMap<>(Map.of(0, gen0.get(0)));
+        long session = -2;
+        agents.start(session, js);
+        try {
+            Judgment learned = arena.investor.Learning.with(gen0.get(0), "slots", gen0.get(0).slots() == 10 ? "3" : "10");
+            assertThat(agents.relearn(session, 0, learned)).isTrue();
+            assertThat(agents.relearn(session, 1, learned)).isFalse();                       // no such agent
+            Function<Judgment, String> key = Judgment::key;
+            assertThat(agents.ask(session, Map.of(0, learned), Map.of(0, key))).containsEntry(0, learned.key()); // the agent decides with it
+            assertThat(agents.ask(session, js, Map.of(0, key))).isEmpty();                 // the old judgment is no longer answered
+        } finally { agents.stop(session); }
+    }
+
     @Test void platformPortIsLoopbackOnly() throws Exception {
         AgentPlatform.container();
         try (Socket s = new Socket()) { s.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), AgentPlatform.PORT), 2000); }

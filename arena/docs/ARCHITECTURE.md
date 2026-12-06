@@ -18,7 +18,7 @@ flowchart TD
   R <--> D
   T --> J
   D --> S
-  D --> E[Evaluation / Reflection / Evolution]
+  D --> E[Evaluation / Reflection / Evolution — daily round table + rule-based learning]
   E -->|validated strategy versions| J
 ```
 

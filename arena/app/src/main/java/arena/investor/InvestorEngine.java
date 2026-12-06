@@ -258,7 +258,11 @@ public class InvestorEngine {
 
     private Map<Integer, InvestorRules.Pick> lastPicks(long session) {
         Map<Integer, InvestorRules.Pick> out = new HashMap<>();
-        db.query("select distinct on (agent_id) agent_id, picked_at, techs::text from investor_pick where session_id = ? order by agent_id, picked_at desc", rs -> {
+        // picks made before the investor's judgment last changed (round-table learning) are not reused: it re-chooses
+        db.query("""
+                select distinct on (p.agent_id) p.agent_id, p.picked_at, p.techs::text from investor_pick p
+                join investor i on i.session_id = p.session_id and i.agent_id = p.agent_id
+                where p.session_id = ? and (i.judged_at is null or p.picked_at > i.judged_at) order by p.agent_id, p.picked_at desc""", rs -> {
             List<String> keys = new ArrayList<>();
             for (Object k : json.readValue(rs.getString(3), List.class)) keys.add((String) k);
             out.put(rs.getInt(1), new InvestorRules.Pick(rs.getTimestamp(2).toInstant(), keys));

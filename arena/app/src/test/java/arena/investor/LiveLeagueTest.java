@@ -40,6 +40,7 @@ class LiveLeagueTest {
     @Autowired TransactionTemplate tx;
     @Autowired InvestorAgents agents;
     @Autowired TechniqueStatsService stats;
+    @Autowired RoundTable roundTable;
 
     /** Listed = fixture markets except KRW-AXL; tickers = last fixture close (or `override`), requests recorded. */
     static class FakeUpbit implements UpbitApi {
@@ -89,7 +90,7 @@ class LiveLeagueTest {
         MarketLoader loader = new MarketLoader(db) {
             @Override public Map<String, MarketSnapshot.Market> load(Instant upTo, Predicate<String> include) { return BtFixture.markets; }
         };
-        LiveLeague league = new LiveLeague(engine(clock), agents, upbit, loader, stats, db, clock);
+        LiveLeague league = new LiveLeague(engine(clock), agents, upbit, loader, stats, db, roundTable, clock);
         league.name = "league-test-" + System.nanoTime();
         try {
             long s = league.session();
@@ -100,9 +101,12 @@ class LiveLeagueTest {
             assertThat(upbit.asked).containsExactly(List.of("KRW-BTC", "KRW-CAP", "KRW-PIEVERSE", "KRW-XRP")); // delisted AXL not asked
             assertThat(db.queryForObject("select count(*) from investor_close where session_id = ? and bar = ?", Integer.class, s, Timestamp.from(BAR))).isEqualTo(1);
             assertThat(league.closeLatest()).isNull();                          // once per bar
+            // the day's first close also held the round table: everyone reported, the leader got nothing, #2 one, the rest two
+            Map<String, Object> rt = db.queryForMap("select reports, feedback, learned from roundtable where session_id = ?", s);
+            assertThat(rt).containsEntry("reports", Population.SIZE).containsEntry("feedback", 1 + 2 * (Population.SIZE - 2)).containsEntry("learned", 0);
             assertThat(mapper.ledgerMismatches(s)).isEmpty();
             // a restart finds the same session
-            LiveLeague again = new LiveLeague(engine(clock), agents, upbit, loader, stats, db, clock);
+            LiveLeague again = new LiveLeague(engine(clock), agents, upbit, loader, stats, db, roundTable, clock);
             again.name = league.name;
             assertThat(again.session()).isEqualTo(s);
         } finally {
