@@ -8,10 +8,11 @@
 :root{
   --bg:#f6f7f9;--card:#fff;--fg:#16181d;--muted:#5d6472;--border:#e2e5ea;--soft:#f0f2f5;
   --ok:#1f9d55;--busy:#0e8fa8;--warn:#c98a00;--down:#d23b3b;--off:#8a909c;--accent:#3b6fd9;
+  --gain:#d23b3b;--loss:#2f6fd6; /* 국내 관례: 이익·매수 빨강, 손실·매도 파랑 (bt 화면과 같음) */
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#0f1115;--card:#171a20;--fg:#e7e9ee;--muted:#9aa1ae;--border:#2a2f38;--soft:#1f232b;
-  --ok:#3ccf7d;--busy:#35c2dc;--warn:#e7b43a;--down:#f06363;--off:#7d8491;--accent:#6c95f0;}}
+  --ok:#3ccf7d;--busy:#35c2dc;--warn:#e7b43a;--down:#f06363;--off:#7d8491;--accent:#6c95f0;--gain:#f06363;--loss:#6c9cf5;}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 "IBM Plex Sans KR","Malgun Gothic",system-ui,sans-serif}
 main{max-width:1240px;margin:0 auto;padding:16px}
@@ -40,7 +41,7 @@ h2{font-size:15px;margin:0 0 12px}
 .shared .lbl{align-self:center;font-size:12px;color:var(--muted);min-width:90px}
 @media(max-width:700px){.flow{flex-direction:column}.arrow{justify-content:center;transform:rotate(90deg);height:18px}.node{min-width:0}}
 /* kpis */
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}
 .kpi{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 14px}
 .kpi .v{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
 .kpi .k{font-size:12px;color:var(--muted)}
@@ -58,6 +59,12 @@ td.r,th.r{text-align:right}
 .bar i{display:block;height:100%;background:var(--accent);border-radius:4px;transition:width .4s}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
 .tag{padding:2px 8px;border-radius:6px;background:var(--soft);font-size:12px}
+h3{font-size:13px;margin:16px 0 6px;color:var(--muted);font-weight:600}
+.up{color:var(--gain)}.dn{color:var(--loss)}
+.scroll{overflow-x:auto}
+.grid>*{min-width:0}
+.nw{white-space:nowrap}
+@media(max-width:700px){.hide-sm{display:none}}
 </style>
 </head>
 <body>
@@ -80,6 +87,11 @@ td.r,th.r{text-align:right}
 </section>
 
 <section class="kpis" id="kpis" style="margin-bottom:16px"></section>
+
+<section class="panel">
+  <h2>투자자 리그 <span class="muted small">— 투자자 204명이 실제 시세로 가상매매 (실주문 없음). 매시 마감 때 사고팔고, 그사이 5초마다 익절·손절 확인</span></h2>
+  <div id="league"></div>
+</section>
 
 <div class="grid cols2">
   <section class="panel">
@@ -115,7 +127,7 @@ const NODES = {
   minute:['1분봉 수집기','5분마다 · 처음엔 과거 1년 받기'],
   postgres:['PostgreSQL','시세 · 장부 저장 (Docker)'],
   signals:['지표 · 차트 신호','이동평균·RSI·MACD 등'],
-  investors:['투자자 200명','JADE 에이전트 · 규칙 기반 판단'],
+  investors:['투자자 204명','JADE 에이전트 · 규칙 기반 판단 · 매시 마감 + 5초 익절/손절'],
   paper:['가상 체결 · 장부','수수료·슬리피지 포함, 중복 방지'],
   ollama:['Ollama LLM','투자자 판단 제안용 · 서버 1개를 모두가 공유 · RTX 2060'],
   monitor:['모니터','REST + SSE'],
@@ -168,6 +180,7 @@ function render(s){
   chart(d.barsPerHour || []);
   runs(c.runs.filter(r => r.kind !== 'minute'));
   resources(s.resources);
+  league(s.league || {});
   llm(s.ollama);
   $('data').innerHTML = d.up ? `<table>
     <tr><td>DB 크기</td><td class="r">${esc(d.dbSize)}</td></tr>
@@ -208,6 +221,44 @@ function runs(list){
       <td class="r">${fix(r.seconds,0)}초</td></tr>`).join('') + '</table>';
 }
 
+const pct = (v, base) => v == null ? '-' : ((v / base - 1) * 100);
+const signed = (p, d=2) => p === '-' ? '-' : `<span class="${p > 0 ? 'up' : p < 0 ? 'dn' : ''}">${p > 0 ? '+' : ''}${Number(p).toFixed(d)}%</span>`;
+const won = n => n == null ? '-' : `<span class="${n > 0 ? 'up' : n < 0 ? 'dn' : ''}">${n > 0 ? '+' : ''}${Math.round(n).toLocaleString('ko-KR')}원</span>`;
+// bt judgment key "metric=mean|window=90|…" → short description
+function judg(key){
+  const j = Object.fromEntries(String(key).split('|').map(x => x.split('=')));
+  return `${j.metric} · ${j.window}일 · 청산 ${j.exit} · 상위 ${j.topK} · ${j.slots}칸`;
+}
+
+function league(l){
+  if (!l.enabled && !l.session){ $('league').innerHTML = '<div class="muted">꺼짐 — 수집기를 <code>--arena.investors.enabled=true</code> 로 켜면 시작합니다.</div>'; return; }
+  if (!l.session || !l.closes?.length){ $('league').innerHTML = '<div class="muted">첫 마감 대기 — 다음 정시 수집 직후 처음 사고팝니다.</div>'; return; }
+  const cap = l.capital, e = l.equity || {}, o = l.open || {}, c = l.closed || {}, t = l.tick, last = l.closes[0];
+  const n = e.investors || 0, flat = n - (e.up || 0) - (e.down || 0);
+  const tickV = !l.enabled ? '꺼짐' : !t ? '대기' : t.error ? '<span style="color:var(--down)">실패</span>' : kst(t.at);
+  const tickS = !t ? '' : t.error ? t.error : `감시 ${t.watched}종목 · 이번 실행에서 익절/손절 ${num(t.exits)}건`;
+  $('league').innerHTML = `<div class="kpis">` + [
+    ['마지막 마감', kst(last.bar, true) + ' 봉', `${kst(last.doneAt)} 처리 · 매수 ${last.buys} · 매도 ${last.sells} · 누적 ${num(l.closeCount)}회`],
+    ['전체 수익률', signed(pct(e.total, cap * n)), `올랐음 ${num(e.up)} · 내렸음 ${num(e.down)} · 그대로 ${num(flat)}명 (마지막 마감 기준)`],
+    ['최고 / 최저', `${signed(pct(e.best, cap))} <span class="muted small">/</span> ${signed(pct(e.worst, cap))}`, `중간값 ${e.median == null ? '-' : (pct(e.median, cap) > 0 ? '+' : '') + pct(e.median, cap).toFixed(2) + '%'} · 원금 ${num(cap)}원씩`],
+    ['보유 중', num(o.holdings) + '건', `투자자 ${num(o.investors)}명 · ${num(o.markets)}종목 · 익절/손절 감시 ${num(o.tpsl)}건`],
+    ['실현 손익', won(c.pnl), `판 것 ${num(c.holdings)}건 · 이익 ${num(c.wins)}건${c.holdings ? ` (${fix(c.wins / c.holdings * 100, 0)}%)` : ''}`],
+    ['마지막 가격 확인', tickV, tickS],
+  ].map(([k,v,sub]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="k">${esc(sub)}</div></div>`).join('') + `</div>
+  <div class="grid cols2">
+    <div><h3>순위 (상위 5 · 하위 3)</h3><div class="scroll"><table><tr><th class="r">순위</th><th>투자자</th><th>판단 방식</th><th class="r hide-sm">보유</th><th class="r hide-sm">평가액</th><th class="r">수익률</th></tr>` +
+      (l.ranking || []).map(r => `<tr><td class="r">${r.rank}</td><td>#${r.agent}</td><td class="small" title="${esc(r.judgment)}">${esc(judg(r.judgment))}</td>
+        <td class="r hide-sm">${r.open}</td><td class="r hide-sm">${num(Math.round(r.equity))}</td><td class="r">${signed(pct(r.equity, cap))}</td></tr>`).join('') + `</table></div></div>
+    <div><h3>매시 마감</h3><div class="scroll"><table><tr><th>봉</th><th>처리</th><th class="r">기법 선택</th><th class="r">매도</th><th class="r">매수</th></tr>` +
+      l.closes.map(x => `<tr><td>${kst(x.bar, true)}</td><td>${kst(x.doneAt)}</td><td class="r">${x.picks}</td><td class="r">${x.sells}</td><td class="r">${x.buys}</td></tr>`).join('') + `</table></div></div>
+  </div>
+  <h3>최근 체결</h3><div class="scroll"><table><tr><th>시각</th><th class="hide-sm">투자자</th><th>종목</th><th>구분</th><th class="r hide-sm">가격</th><th class="r hide-sm">금액</th><th>사유</th><th class="r">손익</th></tr>` +
+    (l.fills || []).map(f => `<tr><td class="nw">${kst(f.at, true)}</td><td class="hide-sm">#${f.agent}</td><td>${esc(f.market.replace('KRW-',''))}</td>
+      <td class="nw ${f.side === 'BUY' ? 'up' : 'dn'}">${f.side === 'BUY' ? '매수' : '매도'}</td><td class="r hide-sm">${num(f.price)}</td><td class="r hide-sm">${num(Math.round(f.krw))}</td>
+      <td class="small" style="word-break:break-all">${esc(f.side === 'BUY' ? '신호: ' + f.tech : f.reason || '상장폐지 정리')}</td><td class="r nw">${f.pnl == null ? '' : won(f.pnl)}</td></tr>`).join('') + `</table></div>
+  <div class="muted small" style="margin-top:6px">평가액은 마감 때마다 기록(현금 + 보유분 × 그 시각 가격 − 수수료). 마감 사이의 값은 다음 마감에 반영됩니다.</div>`;
+}
+
 function meter(label, used, total, unit, pct){
   const p = pct ?? (total ? used / total * 100 : 0);
   const col = p > 90 ? 'var(--down)' : p > 75 ? 'var(--warn)' : 'var(--accent)';
@@ -231,7 +282,7 @@ const LLM_ROLES = {
   'qwen3.5:9b': ['기본 모델', 'LLM 투자자가 매시 마감 때 살지·팔지 제안을 내는 데 씀. 제안은 Java가 형식·금액·위험을 검사한 뒤에만 반영. 측정: 1건 약 2.4초, VRAM 7.7GB'],
   'qwen3.5:4b': ['예비 모델', '9b가 느리거나 VRAM이 모자랄 때 대신 씀. 약 15~20% 빠르지만 측정 40건에서 이유에 중국어가 섞인 적 1번, ‘팔기’ 제안 0번. VRAM 5.2GB'],
 };
-const LLM_NOW = '아직 LLM을 부르는 곳은 없음 — 투자자 연결(Phase 1) 뒤 LLM 투자자 단계(Phase 2)에서 사용. 지금 투자자 판단은 규칙 코드.';
+const LLM_NOW = '아직 LLM을 부르는 곳은 없음 — 지금 투자자 판단은 규칙 코드(JADE 에이전트). LLM 투자자 단계(Phase 2)에서 사용.';
 
 function llm(o){
   if (!o.up){ $('llm').innerHTML = `<div><span style="color:var(--down)">● 연결 안 됨</span> <span class="muted small">${esc(o.url)} · arena/scripts/ollama.bat 으로 켭니다</span></div>`; return; }

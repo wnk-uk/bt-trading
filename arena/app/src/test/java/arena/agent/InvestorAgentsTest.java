@@ -103,14 +103,14 @@ class InvestorAgentsTest {
 
     @Test void platformPortIsLoopbackOnly() throws Exception {
         AgentPlatform.container();
-        try (Socket s = new Socket()) { s.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), 1099), 2000); }
+        try (Socket s = new Socket()) { s.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), AgentPlatform.PORT), 2000); }
         InetAddress lan = null;
         for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces()))
             for (InetAddress x : Collections.list(n.getInetAddresses()))
                 if (n.isUp() && !x.isLoopbackAddress() && x instanceof Inet4Address) lan = x;
         assumeTrue(lan != null, "no non-loopback IPv4 address");
         InetAddress addr = lan;
-        assertThatThrownBy(() -> { try (Socket s = new Socket()) { s.connect(new InetSocketAddress(addr, 1099), 2000); } }).isInstanceOf(IOException.class);
+        assertThatThrownBy(() -> { try (Socket s = new Socket()) { s.connect(new InetSocketAddress(addr, AgentPlatform.PORT), 2000); } }).isInstanceOf(IOException.class);
     }
 
     @Test void aSilentInvestorIsSkippedWithoutStallingTheClose() {

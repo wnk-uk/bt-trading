@@ -1,8 +1,11 @@
 package arena.monitor;
 
+import arena.investor.InvestorEngine;
+import arena.investor.LiveLeague;
 import arena.market.CollectorStatus;
 import arena.market.MarketProperties;
 import arena.signal.Signals;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.support.CronExpression;
@@ -11,6 +14,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.lang.management.ManagementFactory;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -42,6 +46,8 @@ public class MonitorService {
     private final String cron;
     private final String minuteCron;
     private final String ollamaUrl;
+    private final boolean investorsEnabled;
+    private final ObjectProvider<LiveLeague> liveLeague;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofMillis(800)).build();
     private final JsonMapper json = JsonMapper.builder().build();
     private final Instant startedAt;
@@ -55,7 +61,8 @@ public class MonitorService {
                           @Value("${arena.collector.enabled}") boolean collectorEnabled,
                           @Value("${arena.collector.cron}") String cron,
                           @Value("${arena.collector.minute-cron}") String minuteCron,
-                          @Value("${arena.monitor.ollama-url}") String ollamaUrl) {
+                          @Value("${arena.monitor.ollama-url}") String ollamaUrl,
+                          @Value("${arena.investors.enabled}") boolean investorsEnabled, ObjectProvider<LiveLeague> liveLeague) {
         this.db = db;
         this.collector = collector;
         this.market = market;
@@ -64,6 +71,8 @@ public class MonitorService {
         this.cron = cron;
         this.minuteCron = minuteCron;
         this.ollamaUrl = ollamaUrl;
+        this.investorsEnabled = investorsEnabled;
+        this.liveLeague = liveLeague;
         this.startedAt = clock.instant();
     }
 
@@ -76,7 +85,9 @@ public class MonitorService {
         Map<String, Object> data = data(now);
         Map<String, Object> llm = ollama();
         Map<String, Object> res = resources();
-        s.put("components", components(now, coll, data, llm));
+        Map<String, Object> lg = league(now);
+        s.put("components", components(now, coll, data, llm, lg));
+        s.put("league", lg);
         s.put("collector", coll);
         s.put("data", data);
         s.put("ollama", llm);
@@ -168,6 +179,103 @@ public class MonitorService {
         return m;
     }
 
+    // ---------- live investor league ----------
+    private Map<String, Object> league(Instant now) {
+        Map<String, Object> l = new LinkedHashMap<>();
+        l.put("enabled", investorsEnabled);
+        LiveLeague lg = liveLeague.getIfAvailable();
+        LiveLeague.TickStatus t = lg == null ? null : lg.tickStatus();
+        if (t != null) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("at", t.at().toString());
+            m.put("watched", t.watched());
+            m.put("exits", t.exits());
+            m.put("error", t.error());
+            l.put("tick", m);
+        }
+        try {
+            List<Long> ids = db.queryForList("select id from simulation_session where kind = 'live' and name = ? order by id desc limit 1",
+                    Long.class, LiveLeague.SESSION_NAME);
+            if (!ids.isEmpty()) l.putAll(league(ids.get(0)));
+        } catch (RuntimeException e) {
+            l.put("error", String.valueOf(e.getMessage()));
+        }
+        return l;
+    }
+
+    /** One investor session as the monitor shows it: closes, holdings, equity at the latest close, ranking, recent fills. */
+    Map<String, Object> league(long session) {
+        Map<String, Object> l = new LinkedHashMap<>();
+        l.put("session", session);
+        l.put("capital", InvestorEngine.CAPITAL);
+        l.put("closeCount", db.queryForObject("select count(*) from investor_close where session_id = ?", Long.class, session));
+        List<Map<String, Object>> closes = new ArrayList<>();
+        db.query("select bar, done_at, picks, sells, buys from investor_close where session_id = ? order by bar desc limit 12", rs -> {
+            closes.add(Map.of("bar", rs.getTimestamp(1).toInstant().toString(), "doneAt", rs.getTimestamp(2).toInstant().toString(),
+                    "picks", rs.getInt(3), "sells", rs.getInt(4), "buys", rs.getInt(5)));
+        }, session);
+        l.put("closes", closes);
+        db.query("""
+                select count(*), count(distinct agent_id), count(distinct market), count(*) filter (where tp_px is not null), coalesce(sum(stake), 0)
+                from investor_holding where session_id = ? and exit_at is null""", rs -> {
+            l.put("open", Map.of("holdings", rs.getLong(1), "investors", rs.getLong(2), "markets", rs.getLong(3), "tpsl", rs.getLong(4),
+                    "stake", rs.getBigDecimal(5)));
+        }, session);
+        db.query("""
+                select count(*), count(*) filter (where exit_value > stake), coalesce(sum(exit_value - stake), 0)
+                from investor_holding where session_id = ? and exit_at is not null""", rs -> {
+            l.put("closed", Map.of("holdings", rs.getLong(1), "wins", rs.getLong(2), "pnl", rs.getBigDecimal(3)));
+        }, session);
+        // equity is stored at each close (cash + holdings at the close price after fee)
+        record Eq(int agent, BigDecimal equity, String key, long open) {}
+        List<Eq> eq = db.query("""
+                select e.agent_id, e.equity, i.judgment_key,
+                       (select count(*) from investor_holding h where h.session_id = e.session_id and h.agent_id = e.agent_id and h.exit_at is null)
+                from investor_equity e join investor i on i.session_id = e.session_id and i.agent_id = e.agent_id
+                where e.session_id = ? and e.at = (select max(at) from investor_equity where session_id = ?)
+                order by e.equity desc, e.agent_id""",
+                (rs, i) -> new Eq(rs.getInt(1), rs.getBigDecimal(2), rs.getString(3), rs.getLong(4)), session, session);
+        if (!eq.isEmpty()) {
+            BigDecimal cap = InvestorEngine.CAPITAL;
+            Map<String, Object> e = new LinkedHashMap<>();
+            e.put("investors", eq.size());
+            e.put("best", eq.get(0).equity());
+            e.put("worst", eq.get(eq.size() - 1).equity());
+            e.put("median", eq.get(eq.size() / 2).equity());
+            e.put("total", eq.stream().map(Eq::equity).reduce(BigDecimal.ZERO, BigDecimal::add));
+            e.put("up", eq.stream().filter(x -> x.equity().compareTo(cap) > 0).count());
+            e.put("down", eq.stream().filter(x -> x.equity().compareTo(cap) < 0).count());
+            l.put("equity", e);
+            List<Map<String, Object>> rank = new ArrayList<>();
+            for (int k = 0; k < eq.size(); k++) {
+                if (k >= 5 && k < eq.size() - 3) continue;   // top 5 and bottom 3
+                Eq x = eq.get(k);
+                rank.add(Map.of("rank", k + 1, "agent", x.agent(), "equity", x.equity(), "judgment", x.key(), "open", x.open()));
+            }
+            l.put("ranking", rank);
+        }
+        List<Map<String, Object>> fills = new ArrayList<>();
+        db.query("""
+                select f.filled_at, h.agent_id, h.market, o.side, f.fill_price, f.gross_krw, h.tech, h.reason,
+                       case when o.side = 'SELL' then h.exit_value - h.stake end
+                from investor_holding h join trade_order o on o.id in (h.buy_order_id, h.sell_order_id) join trade_fill f on f.order_id = o.id
+                where h.session_id = ? order by f.filled_at desc, o.id desc limit 15""", rs -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("at", rs.getTimestamp(1).toInstant().toString());
+            m.put("agent", rs.getInt(2));
+            m.put("market", rs.getString(3));
+            m.put("side", rs.getString(4));
+            m.put("price", rs.getBigDecimal(5));
+            m.put("krw", rs.getBigDecimal(6));
+            m.put("tech", rs.getString(7));
+            m.put("reason", rs.getString(8));
+            m.put("pnl", rs.getBigDecimal(9));
+            fills.add(m);
+        }, session);
+        l.put("fills", fills);
+        return l;
+    }
+
     // ---------- local LLM ----------
     private Map<String, Object> ollama() {
         Map<String, Object> o = new LinkedHashMap<>();
@@ -236,7 +344,8 @@ public class MonitorService {
     }
 
     // ---------- architecture ----------
-    private List<Map<String, Object>> components(Instant now, Map<String, Object> coll, Map<String, Object> data, Map<String, Object> llm) {
+    private List<Map<String, Object>> components(Instant now, Map<String, Object> coll, Map<String, Object> data, Map<String, Object> llm,
+                                                 Map<String, Object> league) {
         @SuppressWarnings("unchecked") List<Map<String, Object>> runs = (List<Map<String, Object>>) coll.get("runs");
         Map<String, Object> last = runs.stream().filter(r -> "hourly".equals(r.get("kind"))).findFirst().orElse(null);
         boolean recent = last != null && Duration.between(Instant.parse((String) last.get("at")), now).toMinutes() < 70;
@@ -260,12 +369,27 @@ public class MonitorService {
                 : minLast == null ? "첫 수집 대기" : "최근 " + minLast.get("inserted") + "봉 저장"));
         c.add(comp("postgres", dbUp ? "ok" : "down", dbUp ? "응답 " + String.format("%.1f", (Double) data.get("pingMs")) + "ms · " + data.get("dbSize") : "연결 실패"));
         c.add(comp("signals", "ok", Signals.ALL.size() + "개 신호 · bt와 결과 동일 검증"));
-        c.add(comp("investors", "planned", "다음 작업 (Phase 1)"));
+        c.add(investors(now, league));
         boolean llmUp = Boolean.TRUE.equals(llm.get("up"));
         c.add(comp("ollama", llmUp ? "ok" : "down", llmUp ? (((List<?>) llm.get("loaded")).isEmpty() ? "대기 (모델 미적재)" : "모델 적재됨") : "연결 실패"));
         c.add(comp("paper", dbUp ? "ok" : "down", "세션 " + data.getOrDefault("sessions", "-") + " · 체결 " + data.getOrDefault("fills", "-")));
         c.add(comp("monitor", "ok", "이 화면"));
         return c;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> investors(Instant now, Map<String, Object> l) {
+        if (!Boolean.TRUE.equals(l.get("enabled"))) return comp("investors", "off", "꺼짐 (--arena.investors.enabled=true 로 켬)");
+        if (l.get("error") != null) return comp("investors", "down", "DB 조회 실패");
+        List<Map<String, Object>> closes = (List<Map<String, Object>>) l.get("closes");
+        if (closes == null || closes.isEmpty()) return comp("investors", "wait", "첫 마감 대기");
+        Map<String, Object> last = closes.get(0);
+        Map<String, Object> tick = (Map<String, Object>) l.get("tick");
+        Map<String, Object> open = (Map<String, Object>) l.get("open");
+        boolean recent = Duration.between(Instant.parse((String) last.get("doneAt")), now).toMinutes() < 70;
+        boolean tickOk = tick != null && tick.get("error") == null && Duration.between(Instant.parse((String) tick.get("at")), now).toSeconds() < 60;
+        String detail = "최근 마감 매수 " + last.get("buys") + " · 매도 " + last.get("sells") + " · 보유 " + open.get("holdings") + "건";
+        return comp("investors", !recent ? "down" : tickOk ? "ok" : "warn", recent && !tickOk ? detail + " · 가격 확인 안 됨" : detail);
     }
 
     private static Map<String, Object> comp(String id, String state, String detail) {

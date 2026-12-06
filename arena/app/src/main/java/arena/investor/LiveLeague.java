@@ -35,7 +35,7 @@ import java.util.concurrent.locks.ReentrantLock;
 @ConditionalOnProperty(name = "arena.investors.enabled", havingValue = "true")
 public class LiveLeague {
     private static final Logger log = LoggerFactory.getLogger(LiveLeague.class);
-    static final String SESSION_NAME = "league";
+    public static final String SESSION_NAME = "league";
 
     private final InvestorEngine engine;
     private final InvestorAgents agents;
@@ -48,6 +48,12 @@ public class LiveLeague {
     private volatile Long session;
     String name = SESSION_NAME;   // tests: a session of their own
     private volatile Set<String> listed = Set.of();
+    /** Latest price check for the monitor: when, markets watched, holdings sold since start, last failure (null = fine). */
+    public record TickStatus(Instant at, int watched, long exits, String error) {}
+    private volatile TickStatus tickStatus;
+    private long exits;
+
+    public TickStatus tickStatus() { return tickStatus; }
 
     public LiveLeague(InvestorEngine engine, InvestorAgents agents, UpbitApi upbit, MarketLoader loader, TechniqueStatsService stats,
                       JdbcTemplate db, Clock clock) {
@@ -109,12 +115,15 @@ public class LiveLeague {
         try {
             if (listed.isEmpty()) listed = new HashSet<>(upbit.krwMarkets()); // restarted after this hour's close
             List<String> watch = engine.tpslMarkets(s).stream().filter(listed::contains).toList(); // delisted: sold at the next close
-            if (watch.isEmpty()) return;
-            Map<String, BigDecimal> px = upbit.tickers(watch);
-            int n = engine.priceTicks(s, px);
-            if (n > 0) log.info("live price exits: {}", n);
+            if (!watch.isEmpty()) {
+                int n = engine.priceTicks(s, upbit.tickers(watch));
+                exits += n;
+                if (n > 0) log.info("live price exits: {}", n);
+            }
+            tickStatus = new TickStatus(clock.instant(), watch.size(), exits, null);
         } catch (RuntimeException e) {
             log.warn("live price check failed: {}", e.toString());
+            tickStatus = new TickStatus(clock.instant(), 0, exits, e.toString());
         } finally {
             lock.unlock();
         }

@@ -41,6 +41,8 @@ class MonitorControllerTest {
         assertThat(s.at("/components/3/state").asString()).isEqualTo("ok"); // postgres
         assertThat(s.at("/components/1/state").asString()).isEqualTo("off"); // collector disabled in tests
         assertThat(s.at("/collector/enabled").asBoolean()).isFalse();
+        assertThat(s.at("/components/5/state").asString()).isEqualTo("off"); // investors disabled in tests
+        assertThat(s.at("/league/enabled").asBoolean()).isFalse();
         assertThat(s.at("/ollama/up").isBoolean()).isTrue();
         assertThat(s.at("/resources/cores").asInt()).isPositive();
     }
