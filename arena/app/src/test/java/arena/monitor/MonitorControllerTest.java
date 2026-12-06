@@ -47,10 +47,24 @@ class MonitorControllerTest {
         assertThat(s.at("/resources/cores").asInt()).isPositive();
     }
 
-    @Test void pageIsServed() throws Exception {
+    @Test void rootPointsToTheNextJsMonitor() throws Exception {
         HttpResponse<String> r = get("/");
         assertThat(r.statusCode()).isEqualTo(200);
-        assertThat(r.body()).contains("Arena 모니터").contains("/api/monitor/stream");
+        assertThat(r.body()).contains("http://localhost:3000/monitor");
+    }
+
+    /** The screen at localhost:3000/monitor reads this API from the browser: allowed for the local Next.js origins only. */
+    @Test void apiIsReadableFromTheNextJsOriginOnly() throws Exception {
+        for (String origin : new String[] {"http://localhost:3000", "http://127.0.0.1:3000"}) {
+            HttpResponse<String> r = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/monitor"))
+                    .header("Origin", origin).timeout(Duration.ofSeconds(10)).build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(r.statusCode()).isEqualTo(200);
+            assertThat(r.headers().firstValue("Access-Control-Allow-Origin")).hasValue(origin);
+        }
+        HttpResponse<String> other = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/monitor"))
+                .header("Origin", "http://example.com").timeout(Duration.ofSeconds(10)).build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(other.statusCode()).isEqualTo(403);
+        assertThat(other.headers().firstValue("Access-Control-Allow-Origin")).isEmpty();
     }
 
     @Test void streamSendsSnapshotImmediately() throws Exception {

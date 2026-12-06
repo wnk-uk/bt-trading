@@ -24,7 +24,7 @@ flowchart TD
 
 ## Stack and deployment
 - Backend: Java 21 candidate, Spring Boot, JADE, Spring AI, MyBatis, TA4J, Caffeine. Jenetics optional later.
-- UI (decided 2026-12-06, user): keep the existing bt Next.js app (`localhost:3000`) as the only user-facing screen; arena exposes a read-only REST API and the Next.js `lib/` readers switch from SQLite to it when the migration is done. No new Vue frontend. The arena page on `127.0.0.1:8080` stays an operations monitor (system health, league summary), linked from the Next.js header/footer.
+- UI (decided 2026-12-06, user): keep the existing bt Next.js app (`localhost:3000`) as the only user-facing screen; arena exposes a read-only REST API and the Next.js `lib/` readers switch from SQLite to it when the migration is done. No new Vue frontend. The operations monitor is also a Next.js page (`/monitor`, same tokens and components as the bt screens); arena only serves its data (`/api/monitor` snapshot, `/api/monitor/stream` SSE) with CORS limited to GET from the local Next.js origins. Arena's own root page just points there.
 - DB: PostgreSQL; pgvector optional Phase 3; DuckDB optional offline analytics. Use Flyway or equivalent migrations.
 - Inference: Ollama native host preferred for initial GPU setup; Qwen3.5 4B Q4 candidate, verify exact available tag and compatibility; fallback Qwen3 4B. CPU embedding model optional. GPT-OSS 20B research model deferred until measured.
 - Docker Compose for DB and optional monitoring. Backend may run natively during development. Bind services to localhost; no public exposure by default.

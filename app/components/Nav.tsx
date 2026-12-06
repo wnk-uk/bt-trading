@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 // 메뉴: 큰 메뉴에 마우스를 올리면(키보드는 포커스) 하위 메뉴가 드롭다운으로 열린다. 큰 메뉴를 누르면 첫 하위 메뉴로 이동.
+// 드롭다운은 첫 메뉴만 왼쪽 기준, 나머지는 오른쪽 기준 — 숨겨진 드롭다운도 폭을 차지해서 왼쪽 기준이면 좁은 화면에서 페이지가 넓어진다.
 type Child = { href: string; label: string; desc?: string; match?: (p: string) => boolean };
 type Item = { href: string; label: string; match: string[]; children?: Child[] };
 const ITEMS: Item[] = [
@@ -46,7 +47,7 @@ export default function Nav() {
               {it.children && <span aria-hidden className="ml-1 text-[0.6rem] opacity-60">▾</span>}
             </Link>
             {it.children && (
-              <div className={cn("invisible absolute top-full z-40 pt-1 opacity-0 transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100", k === ITEMS.length - 1 ? "right-0" : "left-0")}>
+              <div className={cn("invisible absolute top-full z-40 pt-1 opacity-0 transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100", k === 0 ? "left-0" : "right-0")}>
                 <ul role="menu" className="w-64 rounded-md border bg-card p-1 shadow-lg">
                   {it.children.map((c) => {
                     const here = c.match ? c.match(path) : path.startsWith(c.href);
