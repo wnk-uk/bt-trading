@@ -60,7 +60,7 @@ export default async function TradingPage({ searchParams }: { searchParams: Prom
 
   const traits: { title: string; groups: { label: string; rows: LeagueRow[] }[] }[] = [
     { title: "무엇을 보고 고르나", groups: (["win", "mean", "safe"] as Judgment["metric"][]).map((m) => ({ label: METRIC_SHORT[m], rows: active.filter((x) => x.inv.judgment.metric === m) })) },
-    { title: "성적을 보는 기간", groups: ([0, 730, 365, 182] as Judgment["window"][]).map((w) => ({ label: windowLabel(w), rows: active.filter((x) => x.inv.judgment.window === w) })) },
+    { title: "성적을 보는 기간", groups: ([0, 90, 30, 7] as Judgment["window"][]).map((w) => ({ label: windowLabel(w), rows: active.filter((x) => x.inv.judgment.window === w) })) },
     { title: "동시에 쓰는 기법 수", groups: ([1, 3] as const).map((k) => ({ label: `${k}개`, rows: active.filter((x) => x.inv.judgment.topK === k) })) },
   ];
 
