@@ -102,8 +102,8 @@ public class LiveLeague {
         try {
             TechniqueChooser chooser = new TechniqueChooser(st);
             InvestorEngine.CloseResult r = engine.close(s, new MarketSnapshot(bar.getEpochSecond(), markets, price, on), chooser, agents);
-            log.info("live close {}: picks {}, sells {}, buys {}, rejected {}, no answer {} ({} markets, {} s)",
-                    bar, r.picks(), r.sells(), r.buys(), r.rejected(), r.missed(), markets.size(), (System.currentTimeMillis() - t0) / 1000);
+            log.info("live close {}: picks {}, sells {}, buys {}, delayed buys {}, rejected {}, no answer {} ({} markets, {} s)",
+                    bar, r.picks(), r.sells(), r.buys(), r.entries(), r.rejected(), r.missed(), markets.size(), (System.currentTimeMillis() - t0) / 1000);
             if (r.done()) roundTable(s, price, chooser);
             return r;
         } finally {
@@ -130,6 +130,23 @@ public class LiveLeague {
         }
     }
 
+    /**
+     * After each 1-minute collection: take-profit / stop-loss levels touched inside a stored minute that the 5 s poll missed.
+     * Waits for a running close or poll (holding the lock briefly), so a holding is never sold twice.
+     */
+    public int minuteCheck() {
+        Long s = session;
+        if (s == null) return 0;
+        lock.lock();
+        try {
+            int n = engine.minuteExits(s, clock.instant().truncatedTo(ChronoUnit.MINUTES));
+            if (n > 0) { exits += n; log.info("live 1m-bar exits: {}", n); }
+            return n;
+        } finally {
+            lock.unlock();
+        }
+    }
+
     /** Take-profit / stop-loss on current prices between closes; skipped while a close runs. */
     @Scheduled(fixedDelayString = "${arena.investors.tick}", initialDelayString = "${arena.investors.tick}")
     public void tick() {
@@ -137,7 +154,7 @@ public class LiveLeague {
         if (s == null || !lock.tryLock()) return;
         try {
             if (listed.isEmpty()) listed = new HashSet<>(upbit.krwMarkets()); // restarted after this hour's close
-            List<String> watch = engine.tpslMarkets(s).stream().filter(listed::contains).toList(); // delisted: sold at the next close
+            List<String> watch = engine.watchMarkets(s).stream().filter(listed::contains).toList(); // delisted: sold at the next close
             if (!watch.isEmpty()) {
                 int n = engine.priceTicks(s, upbit.tickers(watch));
                 exits += n;

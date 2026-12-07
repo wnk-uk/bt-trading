@@ -14,3 +14,13 @@ Mark equity consistently using available market price. Report net ROI, max drawd
 
 ## Tests
 Cash conservation, fee rounding, duplicate requests, concurrent orders, insufficient cash, over-selling, stale quote, stop execution, restart recovery, ledger reconciliation, no look-ahead, deterministic replay, identical matched-cohort conditions.
+
+## Price checks between closes (2026-12-08)
+- Every 5 s: current prices of watched markets (take-profit / stop-loss holdings, trailing holdings, pending delayed buys).
+- After each 1-minute collection (every 5 min): stored 1-minute bars after each holding's last checked minute, in order.
+  A level touched inside a minute is found even if no poll saw it; the sale is booked at the clock's time at the level's
+  price (a few minutes late). Stops before targets inside one bar; a gap at the open fills a stop at the open, a target at
+  the target (limit). The trailing peak rises only from checked minutes, never from live prices (a later price must not
+  judge an earlier minute).
+- Delayed buys (`investor_entry`) fill by the same bars or prices inside their 50-minute window; the next close drops what
+  is still pending. The stake is capped by the cash at the fill.

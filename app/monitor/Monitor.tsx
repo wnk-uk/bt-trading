@@ -19,7 +19,8 @@ type RoundTable = {
 };
 type League = {
   enabled: boolean; error?: string; session?: number; capital?: number; closeCount?: number; closes?: Close[];
-  open?: { holdings: number; investors: number; markets: number; tpsl: number; stake: number };
+  open?: { holdings: number; investors: number; markets: number; tpsl: number; stake: number; trail?: number };
+  entries?: { pending: number; filled: number; dropped: number };
   closed?: { holdings: number; wins: number; pnl: number };
   equity?: { investors: number; best: number; worst: number; median: number; total: number; up: number; down: number };
   ranking?: Rank[]; fills?: Fill[]; roundTable?: RoundTable;
@@ -197,14 +198,15 @@ function LeaguePanel({ l }: { l: League }) {
   return (
     <Panel title="투자자 리그 (arena)" desc={desc}>
       <div className="space-y-6 p-4">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Stat label="마지막 마감" value={`${kst(last.bar, true)} 봉`} sub={`${kst(last.doneAt)} 처리 · 매수 ${last.buys} · 매도 ${last.sells} · 누적 ${num(l.closeCount)}회`} />
           <Stat label="전체 수익률" value={signed(pctOf(e?.total, cap * n))} cls={tone(pctOf(e?.total, cap * n))} sub={`오름 ${num(e?.up)} · 내림 ${num(e?.down)} · 그대로 ${num(n - (e?.up ?? 0) - (e?.down ?? 0))}명 (마지막 마감 기준)`} />
           <Stat label="최고 / 최저" value={<><span className={tone(pctOf(e?.best, cap))}>{signed(pctOf(e?.best, cap))}</span> <span className="text-base text-muted-foreground">/</span> <span className={tone(pctOf(e?.worst, cap))}>{signed(pctOf(e?.worst, cap))}</span></>} sub={`중간값 ${signed(pctOf(e?.median, cap))} · 원금 ${num(cap)}원씩`} />
-          <Stat label="보유 중" value={`${num(o?.holdings)}건`} sub={`투자자 ${num(o?.investors)}명 · ${num(o?.markets)}종목 · 익절/손절 감시 ${num(o?.tpsl)}건`} />
+          <Stat label="보유 중" value={`${num(o?.holdings)}건`} sub={`투자자 ${num(o?.investors)}명 · ${num(o?.markets)}종목 · 익절/손절 감시 ${num(o?.tpsl)}건 · 이익 지키기 ${num(o?.trail)}건`} />
           <Stat label="실현 손익" value={won(c?.pnl)} cls={tone(c?.pnl)} sub={`판 것 ${num(c?.holdings)}건 · 이익 ${num(c?.wins)}건${c?.holdings ? ` (${fix((c.wins / c.holdings) * 100, 0)}%)` : ""}`} />
           <Stat label="마지막 가격 확인" value={!l.enabled ? "꺼짐" : !t ? "대기" : t.error ? "실패" : kst(t.at)} cls={t?.error ? "text-destructive" : ""}
-            sub={!t ? "" : t.error ? t.error : `감시 ${t.watched}종목 · 이번 실행에서 익절/손절 ${num(t.exits)}건`} />
+            sub={!t ? "" : t.error ? t.error : `감시 ${t.watched}종목 · 이번 실행에서 가격으로 판 것 ${num(t.exits)}건`} />
+          <Stat label="눌림·돌파 매수" value={`대기 ${num(l.entries?.pending)}건`} sub={`24시간 체결 ${num(l.entries?.filled)}건 · 가격 안 와서 취소 ${num(l.entries?.dropped)}건`} />
         </div>
 
         <div className="grid gap-6 lg:grid-cols-2">

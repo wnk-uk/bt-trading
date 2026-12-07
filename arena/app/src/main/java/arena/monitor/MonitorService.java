@@ -218,10 +218,18 @@ public class MonitorService {
         }, session);
         l.put("closes", closes);
         db.query("""
-                select count(*), count(distinct agent_id), count(distinct market), count(*) filter (where tp_px is not null), coalesce(sum(stake), 0)
+                select count(*), count(distinct agent_id), count(distinct market), count(*) filter (where tp_px is not null), coalesce(sum(stake), 0),
+                       count(*) filter (where trail)
                 from investor_holding where session_id = ? and exit_at is null""", rs -> {
             l.put("open", Map.of("holdings", rs.getLong(1), "investors", rs.getLong(2), "markets", rs.getLong(3), "tpsl", rs.getLong(4),
-                    "stake", rs.getBigDecimal(5)));
+                    "stake", rs.getBigDecimal(5), "trail", rs.getLong(6)));
+        }, session);
+        // delayed buys (Judgment.entry dip / breakout): waiting now, and filled / dropped in the last 24 h
+        db.query("""
+                select count(*) filter (where status = 'pending'), count(*) filter (where status = 'filled' and done_at >= now() - interval '24 hours'),
+                       count(*) filter (where status in ('expired', 'rejected') and done_at >= now() - interval '24 hours')
+                from investor_entry where session_id = ?""", rs -> {
+            l.put("entries", Map.of("pending", rs.getLong(1), "filled", rs.getLong(2), "dropped", rs.getLong(3)));
         }, session);
         db.query("""
                 select count(*), count(*) filter (where exit_value > stake), coalesce(sum(exit_value - stake), 0)

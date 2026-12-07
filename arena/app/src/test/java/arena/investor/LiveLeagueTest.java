@@ -121,7 +121,7 @@ class LiveLeagueTest {
         InvestorEngine e = engine(clock);
         long s = e.openSession("replay", "ticks", Population.gen0());
         InvestorReplay.run(e, clock, s, BtFixture.markets, BtFixture.chooser, from, BAR);
-        List<String> watch = e.tpslMarkets(s);
+        List<String> watch = e.watchMarkets(s);
         assertThat(watch).isNotEmpty();
         record H(long id, String market, BigDecimal tp, BigDecimal sl, BigDecimal slip) {}
         List<H> open = db.query("select id, market, tp_px, sl_px, slip from investor_holding where session_id = ? and exit_at is null and tp_px is not null",
@@ -143,8 +143,66 @@ class LiveLeagueTest {
                 assertThat((BigDecimal) row.get("fill_price")).isEqualByComparingTo(h.tp());   // limit at the target, no slippage
             }
         }
-        assertThat(e.tpslMarkets(s)).isEmpty();
+        assertThat(e.watchMarkets(s)).isEmpty();
         assertThat(e.priceTicks(s, px)).isZero();                               // nothing left to sell
         assertThat(mapper.ledgerMismatches(s)).isEmpty();
+    }
+
+    /**
+     * 1-minute bars catch levels the price poll missed: market A's minute reaches both levels (stop first, at the stop),
+     * market B's minute only the target (limit at the target); a minute before the buys, a minute still forming and markets
+     * without minutes sell nothing; a second check sells nothing more.
+     */
+    @Test void minuteBarsSellLevelsTouchedBetweenPolls() {
+        Instant from = BAR.minusSeconds(48 * 3600);
+        ReplayClock clock = new ReplayClock(from);
+        InvestorEngine e = engine(clock);
+        long s = e.openSession("replay", "minutes", Population.gen0());
+        InvestorReplay.run(e, clock, s, BtFixture.markets, BtFixture.chooser, from, BAR);
+        record H(long id, String market, BigDecimal tp, BigDecimal sl, BigDecimal slip, Instant filled) {}
+        List<H> open = db.query("""
+                select h.id, h.market, h.tp_px, h.sl_px, h.slip, f.filled_at from investor_holding h join trade_fill f on f.order_id = h.buy_order_id
+                where h.session_id = ? and h.exit_at is null and h.tp_px is not null order by h.id""",
+                (rs, i) -> new H(rs.getLong(1), rs.getString(2), rs.getBigDecimal(3), rs.getBigDecimal(4), rs.getBigDecimal(5), rs.getTimestamp(6).toInstant()), s);
+        List<String> markets = open.stream().map(H::market).distinct().sorted().toList();
+        assertThat(markets).hasSizeGreaterThanOrEqualTo(2);
+        String a = markets.get(0), b = markets.get(1);
+        Instant last = open.stream().map(H::filled).max(Instant::compareTo).orElseThrow().truncatedTo(java.time.temporal.ChronoUnit.MINUTES);
+        Instant upTo = last.plusSeconds(10 * 60);
+        List<Object[]> rows = new ArrayList<>();
+        for (String m : List.of(a, b)) {
+            List<H> mine = open.stream().filter(h -> h.market().equals(m)).toList();
+            BigDecimal maxSl = mine.stream().map(H::sl).max(BigDecimal::compareTo).orElseThrow(), minSl = mine.stream().map(H::sl).min(BigDecimal::compareTo).orElseThrow();
+            BigDecimal maxTp = mine.stream().map(H::tp).max(BigDecimal::compareTo).orElseThrow(), minTp = mine.stream().map(H::tp).min(BigDecimal::compareTo).orElseThrow();
+            assertThat(maxSl).isLessThan(minTp);
+            BigDecimal mid = maxSl.add(minTp).divide(BigDecimal.TWO), low = minSl.divide(BigDecimal.TWO), high = maxTp.multiply(BigDecimal.TWO);
+            Instant before = mine.stream().map(H::filled).min(Instant::compareTo).orElseThrow().truncatedTo(java.time.temporal.ChronoUnit.MINUTES).minusSeconds(60);
+            rows.add(new Object[]{m, Timestamp.from(before), mid, high, low, mid});                  // before every buy: ignored
+            rows.add(new Object[]{m, Timestamp.from(upTo), mid, high, low, mid});                    // still forming: ignored
+            if (m.equals(a)) rows.add(new Object[]{m, Timestamp.from(last.plusSeconds(60)), mid, high, low, mid});   // both levels: stop
+            else rows.add(new Object[]{m, Timestamp.from(last.plusSeconds(120)), mid, high, mid, mid});              // target only
+        }
+        for (Object[] r : rows)
+            db.update("insert into candle_1m (market, open_time, open, high, low, close, volume, value) values (?, ?, ?, ?, ?, ?, 1, 1)", r);
+        try {
+            clock.advanceTo(upTo.plusSeconds(40));
+            List<H> hit = open.stream().filter(h -> h.market().equals(a) || h.market().equals(b)).toList();
+            assertThat(e.minuteExits(s, upTo)).isEqualTo(hit.size());
+            for (H h : open) {
+                Map<String, Object> row = db.queryForMap("""
+                        select h.reason, f.fill_price, f.slippage_rate from investor_holding h left join trade_fill f on f.order_id = h.sell_order_id where h.id = ?""", h.id());
+                if (h.market().equals(a)) {
+                    assertThat(row.get("reason")).isEqualTo("손절선 도달 (손절)");
+                    assertThat((BigDecimal) row.get("fill_price")).isEqualByComparingTo(h.sl().multiply(BigDecimal.ONE.subtract(h.slip())).setScale(8, java.math.RoundingMode.DOWN));
+                } else if (h.market().equals(b)) {
+                    assertThat(row.get("reason")).isEqualTo("목표 이익 도달 (익절)");
+                    assertThat((BigDecimal) row.get("fill_price")).isEqualByComparingTo(h.tp());
+                } else assertThat(row.get("reason")).isNull();
+            }
+            assertThat(e.minuteExits(s, upTo)).isZero();
+            assertThat(mapper.ledgerMismatches(s)).isEmpty();
+        } finally {
+            for (Object[] r : rows) db.update("delete from candle_1m where market = ? and open_time = ?", r[0], r[1]);
+        }
     }
 }

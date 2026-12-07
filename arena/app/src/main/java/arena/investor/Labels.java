@@ -37,6 +37,8 @@ public final class Labels {
         d("confirm", "다른 신호 확인", "no", "안 함", "yes", "같이 떠야 삼");
         d("slots", "최대 보유 종목", 3, "3종목", 5, "5종목", 10, "10종목");
         d("pause", "계좌 −10%일 때", "no", "계속 삼", "yes", "쉼");
+        d("entry", "매수 시점", "now", "마감 직후 바로", "dip", "−1% 눌림 기다림", "breakout", "+0.5% 돌파 확인");
+        d("trail", "이익 지키기", "no", "안 함", "yes", "+3% 넘으면 고점 −3%에 매도");
     }
 
     public static String value(String dim, Object v) { return VALUE.getOrDefault(dim + "=" + v, String.valueOf(v)); }

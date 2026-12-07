@@ -6,10 +6,12 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * An investor's judgment style (port of bt Judgment): 17 dimensions, each a choice from {@link #SPACE}.
+ * An investor's judgment style: bt's 17 dimensions plus arena's minute-bar dimensions, each a choice from {@link #SPACE}.
  * Technique choice: metric, window, minTrades, exit, btc, topK, every, recency, stable, memory.
  * Buying (market, time, money): liq, pumped, hours, btcTrend, confirm, slots, pause.
- * Values keep bt's spelling so {@link #key()} equals bt judgmentKey.
+ * Minute bars (arena, 2026-12-08): entry (when to buy after the close), trail (protect a profit). See {@link PriceRules}.
+ * Values keep bt's spelling, and the arena dimensions appear in {@link #key()} only when not at their default (first)
+ * choice, so a judgment with defaults has bt's judgmentKey.
  */
 public record Judgment(
         String metric,    // win | mean | safe (mean > 0, then best win rate)
@@ -28,7 +30,9 @@ public record Judgment(
         String btcTrend,  // any | notDown (skip when BTC fell > 3% in 24h)
         String confirm,   // no | yes (another signal on the same market in the last 3 bars)
         int slots,        // max markets held; one market = equity / slots
-        String pause      // no | yes (no new buys while 10% below the account's peak)
+        String pause,     // no | yes (no new buys while 10% below the account's peak)
+        String entry,     // now (right after the close) | dip (wait for −1%) | breakout (wait for +0.5%); 50 min, else no buy
+        String trail      // no | yes (once +3% above the buy price, sell 3% below the highest price since)
 ) {
     /** Dimension order and choices, as bt J_SPACE (order matters: key format and gen0 draws). */
     public static final Map<String, List<Object>> SPACE = new LinkedHashMap<>();
@@ -50,14 +54,18 @@ public record Judgment(
         SPACE.put("confirm", List.of("no", "yes"));
         SPACE.put("slots", List.of(3, 5, 10));
         SPACE.put("pause", List.of("no", "yes"));
+        SPACE.put("entry", List.of("now", "dip", "breakout"));
+        SPACE.put("trail", List.of("no", "yes"));
     }
+    /** bt's dimensions (the first 17 of SPACE): gen0 draws only these, the rest start at their default. */
+    public static final int BT_DIMS = 17;
 
     public static final double LIQ_BIG = 10_000_000_000d, LIQ_SMALL = 5_000_000_000d;
     public static final double PUMP_LIMIT = 0.15, BTC_DROP = -0.03, PAUSE_DD = -0.1;
     public static final int MEMORY_DAYS = 7, CONFIRM_BARS = 3;
 
     public Judgment {
-        Object[] v = {metric, window, minTrades, exit, btc, topK, every, recency, stable, memory, liq, pumped, hours, btcTrend, confirm, slots, pause};
+        Object[] v = {metric, window, minTrades, exit, btc, topK, every, recency, stable, memory, liq, pumped, hours, btcTrend, confirm, slots, pause, entry, trail};
         int i = 0;
         for (Map.Entry<String, List<Object>> d : SPACE.entrySet())
             if (!d.getValue().contains(v[i++])) throw new IllegalArgumentException(d.getKey() + "=" + v[i - 1] + " is not one of " + d.getValue());
@@ -65,26 +73,34 @@ public record Judgment(
 
     /** Value per dimension, in SPACE order. */
     public Map<String, Object> values() {
-        Object[] v = {metric, window, minTrades, exit, btc, topK, every, recency, stable, memory, liq, pumped, hours, btcTrend, confirm, slots, pause};
+        Object[] v = {metric, window, minTrades, exit, btc, topK, every, recency, stable, memory, liq, pumped, hours, btcTrend, confirm, slots, pause, entry, trail};
         Map<String, Object> out = new LinkedHashMap<>();
         int i = 0;
         for (String d : SPACE.keySet()) out.put(d, v[i++]);
         return out;
     }
 
-    /** Builds a judgment from a value per dimension (missing dimension = error). */
+    /** Builds a judgment from a value per dimension (missing bt dimension = error, missing arena dimension = its default). */
     public static Judgment of(Function<String, Object> value) {
         return new Judgment((String) value.apply("metric"), (Integer) value.apply("window"), (Integer) value.apply("minTrades"),
                 (String) value.apply("exit"), (String) value.apply("btc"), (Integer) value.apply("topK"), (Integer) value.apply("every"),
                 (String) value.apply("recency"), (String) value.apply("stable"), (String) value.apply("memory"), (String) value.apply("liq"),
                 (String) value.apply("pumped"), (String) value.apply("hours"), (String) value.apply("btcTrend"), (String) value.apply("confirm"),
-                (Integer) value.apply("slots"), (String) value.apply("pause"));
+                (Integer) value.apply("slots"), (String) value.apply("pause"), or(value, "entry"), or(value, "trail"));
     }
 
-    /** bt judgmentKey: "metric=win|window=0|...". */
+    private static String or(Function<String, Object> value, String dim) {
+        Object v = value.apply(dim);
+        return v != null ? (String) v : (String) SPACE.get(dim).get(0);
+    }
+
+    /** bt judgmentKey "metric=win|window=0|..." + "|entry=dip" etc. for arena dimensions not at their default. */
     public String key() {
         StringBuilder b = new StringBuilder();
-        values().forEach((d, v) -> b.append(b.isEmpty() ? "" : "|").append(d).append('=').append(v));
+        int i = 0;
+        for (Map.Entry<String, Object> e : values().entrySet())
+            if (i++ < BT_DIMS || !e.getValue().equals(SPACE.get(e.getKey()).get(0)))
+                b.append(b.isEmpty() ? "" : "|").append(e.getKey()).append('=').append(e.getValue());
         return b.toString();
     }
 }

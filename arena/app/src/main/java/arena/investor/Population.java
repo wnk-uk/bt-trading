@@ -28,14 +28,15 @@ public final class Population {
         <T> T pick(List<T> from) { return from.get((int) Math.floor(next() * from.size())); }
     }
 
-    /** bt gen0: SIZE distinct judgments drawn dimension by dimension with seed 1. */
+    /** bt gen0: SIZE distinct judgments drawn dimension by dimension with seed 1 (bt dimensions; arena ones at default). */
     public static List<Judgment> gen0() {
         Rng r = new Rng(1);
         Set<String> seen = new HashSet<>();
         List<Judgment> out = new ArrayList<>();
         while (out.size() < SIZE) {
             Map<String, Object> v = new LinkedHashMap<>();
-            for (Map.Entry<String, List<Object>> d : Judgment.SPACE.entrySet()) v.put(d.getKey(), r.pick(d.getValue()));
+            int i = 0;   // bt dimensions only (same draws as bt); arena dimensions start at their default
+            for (Map.Entry<String, List<Object>> d : Judgment.SPACE.entrySet()) if (i++ < Judgment.BT_DIMS) v.put(d.getKey(), r.pick(d.getValue()));
             Judgment j = Judgment.of(v::get);
             if (seen.add(j.key())) out.add(j);
         }

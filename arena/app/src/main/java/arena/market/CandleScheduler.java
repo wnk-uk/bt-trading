@@ -71,6 +71,10 @@ public class CandleScheduler {
             CandleCollector.Result r = run("minute", () -> minutes.collectAll((done, total, market, inserted) -> status.progress("minute", done, total, market, inserted)));
             if (r != null && (r.inserted() > 5_000 || !r.failed().isEmpty() || System.currentTimeMillis() - t0 > 120_000))
                 log.info("1m collect: {} markets, {} new bars, failed {} ({} s)", r.markets(), r.inserted(), r.failed(), (System.currentTimeMillis() - t0) / 1000);
+            league.ifAvailable(l -> {   // targets / stops touched inside a minute the price poll missed
+                try { l.minuteCheck(); }
+                catch (RuntimeException e) { log.error("live 1m-bar check failed", e); }
+            });
         } finally {
             minuteLock.unlock();
         }

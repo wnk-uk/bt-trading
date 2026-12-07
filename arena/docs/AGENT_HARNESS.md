@@ -33,3 +33,13 @@ Evaluate after outcomes mature. Store factual metrics and short lessons. Strateg
 
 ### Decision 2026-12-06: round-table learning (rule-based)
 User asked that investors learn from the daily round-table feedback. Implemented as `arena.investor.RoundTable` + `Learning` (no LLM, free and reproducible): feedback from investors ahead (leader, one rank above) carries at most one suggested judgment change with league-wide evidence (mean return per choice over the last 7 days, investors that changed inside the window excluded). An investor changes one dimension per day only 7 days after birth or its last change, after the same suggestion on 3+ days that still leads by 0.5 pp with 10+ investors per side, and never into another investor's judgment; 7 days later the change is kept or reverted by its return against the league median before vs after (`investor_learning`). Deviation from "keep stable control cohort": the user chose that every investor learns, so the effect of learning cannot be measured against a fixed group; revisit if a measurement is needed.
+
+### Decision 2026-12-08: minute-bar judgment dimensions
+User: mixing in 1-minute bars should let investors trade more diversely. Added two judgment dimensions after bt's 17:
+`entry` (now | dip = limit 1% below the close-time price | breakout = buy once 0.5% above it; 50-minute window, else no buy)
+and `trail` (no | yes = once +3% over the buy price, sell 3% below the highest price since). Rules live in
+`arena.investor.PriceRules`, shared by the 5 s price poll, the 1-minute-bar check and hourly replay. Keys append the new
+dimensions only when not at their default, so gen0 and bt keys stay identical. The live league's 204 investors got the new
+dimensions spread evenly in V6 (entry by agent id mod 3, trail alternating every 3): with everyone learning from
+round-table evidence, a choice nobody holds can never be suggested. The technique stats are unchanged; the new dimensions
+are judged by live returns through the round table. Minute-timeframe techniques wait for those results.

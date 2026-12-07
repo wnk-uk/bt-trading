@@ -49,7 +49,7 @@ class TechniqueChooserTest {
     }
 
     static Judgment judgment(JsonNode j) {
-        return Judgment.of(d -> j.get(d).isNumber() ? (Object) j.get(d).asInt() : j.get(d).asString());
+        return Judgment.of(d -> j.get(d) == null ? null : j.get(d).isNumber() ? (Object) j.get(d).asInt() : j.get(d).asString());   // bt has no arena dimensions
     }
 
     static Instant hour(String key) { return Instant.parse(key.replace(":00Z", ":00:00Z")); }
@@ -66,8 +66,10 @@ class TechniqueChooserTest {
     @Test void dimensionsMatchBt() {
         List<String> bt = new ArrayList<>();
         for (JsonNode d : fx.get("dims")) bt.add(d.asString());
-        assertThat(new ArrayList<>(Judgment.SPACE.keySet())).isEqualTo(bt);
-        assertThat(Judgment.SPACE.values().stream().mapToLong(List::size).reduce(1, (a, b) -> a * b)).isEqualTo(2_654_208L);
+        List<String> dims = new ArrayList<>(Judgment.SPACE.keySet());
+        assertThat(dims.subList(0, Judgment.BT_DIMS)).isEqualTo(bt);                 // bt's dimensions first, in bt order
+        assertThat(dims.subList(Judgment.BT_DIMS, dims.size())).containsExactly("entry", "trail");   // arena's minute-bar dimensions
+        assertThat(Judgment.SPACE.values().stream().limit(Judgment.BT_DIMS).mapToLong(List::size).reduce(1, (a, b) -> a * b)).isEqualTo(2_654_208L);
     }
 
     @Test void randomGeneratorMatchesBt() {
@@ -113,7 +115,7 @@ class TechniqueChooserTest {
     /** A wide pick ranks every eligible technique: the whole order (incl. ties kept in catalog order) equals bt. */
     @Test void wideRankingMatchesBt() {
         JsonNode w = fx.get("wide").get("judgment"); // bt passes topK 100000, outside the choices: rank with topK as an argument
-        Judgment j = Judgment.of(d -> d.equals("topK") ? (Object) 1 : w.get(d).isNumber() ? (Object) w.get(d).asInt() : w.get(d).asString());
+        Judgment j = Judgment.of(d -> d.equals("topK") ? (Object) 1 : w.get(d) == null ? null : w.get(d).isNumber() ? (Object) w.get(d).asInt() : w.get(d).asString());
         for (JsonNode r : fx.get("wide").get("results"))
             assertThat(rows(chooser.choose(j, hour(r.get("date").asString()), Set.of(), 100_000))).isEqualTo(rows(r.get("out")));
     }
